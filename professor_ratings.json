@@ -1,11 +1,11 @@
 [
     {
-        "name": "Lawrence Angrave",
-        "department": "Computer Science",
-        "rating": 4.4,
-        "difficulty": 3,
-        "num_ratings": 117,
-        "would_take_again": 93.1034,
+        "name": "Timothy Hale",
+        "department": "Community Health Sciences",
+        "rating": 5,
+        "difficulty": 2.5,
+        "num_ratings": 4,
+        "would_take_again": 100,
         "found": true
     }
 ]
