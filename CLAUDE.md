@@ -20,7 +20,6 @@ UIUC-course-website/
 │   ├── rmp_scraper.py      # Rate My Professor
 │   └── course_scraper.py   # UIUC Course Explorer
 ├── data/
-│   ├── professors.txt      # Input file for RMP scraper
 │   └── uiuc_courses.db     # SQLite database (generated)
 ├── run.py               # Server entry point
 ├── requirements.txt
@@ -36,13 +35,19 @@ pip install -r requirements.txt
 # Run the Flask server (localhost:5000)
 python run.py
 
-# Run scrapers (each imports into database automatically)
-python -m scrapers.gpa_scraper      # Download GPA data
-python -m scrapers.rmp_scraper      # Scrape Rate My Professor
-python -m scrapers.course_scraper   # Scrape Course Explorer
+# Run scrape engine (recommended - runs all scrapers in order)
+python -m scrapers.engine                           # Full scrape (all subjects)
+python -m scrapers.engine --subjects CS ECE         # Specific subjects only
+python -m scrapers.engine --skip-rmp                # Skip Rate My Professor
+python -m scrapers.engine --rmp-limit 10            # Limit RMP to 10 professors (testing)
+python -m scrapers.engine --only-gpa                # Only run GPA scraper
+python -m scrapers.engine --only-courses            # Only run Course Explorer
+python -m scrapers.engine --only-rmp                # Only run RMP scraper
 
-# Scrape specific subject
-python -c "from scrapers.course_scraper import CourseExplorerScraper; CourseExplorerScraper().scrape_subject('CS')"
+# Individual scrapers (if needed)
+python -m scrapers.gpa_scraper
+python -m scrapers.course_scraper
+python -m scrapers.rmp_scraper
 ```
 
 ## Architecture
