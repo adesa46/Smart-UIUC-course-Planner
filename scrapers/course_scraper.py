@@ -1,11 +1,20 @@
+"""
+Course Explorer Scraper
+Scrapes course data from the UIUC Course Explorer XML API.
+"""
 import requests
 import xml.etree.ElementTree as ET
 import json
 import time
 import random
 import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from app.database import Database
 
 BASE_URL = "https://courses.illinois.edu/cisapp/explorer/schedule"
+
 
 class CourseExplorerScraper:
     def __init__(self, year="2025", term="spring"):
@@ -114,7 +123,7 @@ class CourseExplorerScraper:
             "sections": []
         }
 
-        # Parse general education categories (structure: genEdCategories/category)
+        # Parse general education categories
         for category in root.findall(".//genEdCategories/category"):
             cat_info = {
                 "id": category.get("id"),
@@ -128,7 +137,7 @@ class CourseExplorerScraper:
                 })
             course_info["genEdCategories"].append(cat_info)
 
-        # Parse sections (structure: detailedSections/detailedSection)
+        # Parse sections
         for section in root.findall(".//detailedSections/detailedSection"):
             section_info = {
                 "crn": section.get("id"),
@@ -169,7 +178,7 @@ class CourseExplorerScraper:
 
         return course_info
 
-    def scrape_all(self, output_file="course_data.json", delay_range=(0.5, 1.5)):
+    def scrape_all(self, output_file="course_data.json", delay_range=(0.5, 1.5), import_to_db=True):
         """Scrape all courses and save to JSON file."""
         all_data = {
             "year": self.year,
@@ -186,7 +195,6 @@ class CourseExplorerScraper:
             try:
                 subject_data = self.get_courses_for_subject(subject_code)
 
-                # Get detailed info for each course
                 for j, course in enumerate(subject_data["courses"]):
                     course_number = course["number"]
                     try:
@@ -197,7 +205,6 @@ class CourseExplorerScraper:
                         print(f"    Error fetching {subject_code} {course_number}: {e}")
                         subject_data["courses"][j]["error"] = str(e)
 
-                    # Rate limiting
                     time.sleep(random.uniform(*delay_range))
 
                 all_data["subjects"].append(subject_data)
@@ -217,9 +224,16 @@ class CourseExplorerScraper:
 
         self._save_json(all_data, output_file)
         print(f"Scraping complete! Data saved to {output_file}")
+
+        if import_to_db:
+            print("Importing into database...")
+            db = Database()
+            db.import_course_data_direct(all_data)
+            print("Course data imported into database")
+
         return all_data
 
-    def scrape_subject(self, subject_code, output_file=None):
+    def scrape_subject(self, subject_code, output_file=None, import_to_db=True):
         """Scrape a single subject with all its courses."""
         print(f"Scraping subject: {subject_code}")
 
@@ -237,9 +251,21 @@ class CourseExplorerScraper:
 
             time.sleep(random.uniform(0.3, 0.8))
 
+        wrapped_data = {
+            "year": self.year,
+            "term": self.term,
+            "subjects": [subject_data]
+        }
+
         if output_file:
-            self._save_json(subject_data, output_file)
+            self._save_json(wrapped_data, output_file)
             print(f"Data saved to {output_file}")
+
+        if import_to_db:
+            print("Importing into database...")
+            db = Database()
+            db.import_course_data_direct(wrapped_data)
+            print("Course data imported into database")
 
         return subject_data
 
@@ -248,26 +274,31 @@ class CourseExplorerScraper:
         if os.path.isabs(filename):
             output_path = filename
         else:
-            output_path = os.path.join(os.path.dirname(__file__), "..", "..", filename)
+            output_path = os.path.join(os.path.dirname(__file__), "..", "data", filename)
+        os.makedirs(os.path.dirname(output_path), exist_ok=True)
         with open(output_path, "w") as f:
             json.dump(data, f, indent=2)
 
-    def scrape_term(self, year, term, output_file=None, delay_range=(0.5, 1.5)):
+    def scrape_term(self, year, term, output_file=None, delay_range=(0.5, 1.5), import_to_db=True):
         """Scrape all courses for a specific year/term."""
         self.year = year
         self.term = term
-        return self.scrape_all(output_file=output_file or f"course_data_{year}_{term}.json", delay_range=delay_range)
+        return self.scrape_all(
+            output_file=output_file or f"course_data_{year}_{term}.json",
+            delay_range=delay_range,
+            import_to_db=import_to_db
+        )
 
-    def scrape_multiple_terms(self, year_terms, output_dir="course_data", delay_range=(0.5, 1.5)):
+    def scrape_multiple_terms(self, year_terms, output_dir="course_data", delay_range=(0.5, 1.5), import_to_db=True):
         """
         Scrape multiple year/term combinations.
 
         Args:
-            year_terms: List of (year, term) tuples, e.g. [("2024", "fall"), ("2025", "spring")]
-                       Or "all" to scrape all available years and terms
+            year_terms: List of (year, term) tuples, or "all" for all available
             output_dir: Directory to save output files
+            import_to_db: Whether to import into database
         """
-        output_path = os.path.join(os.path.dirname(__file__), "..", "..", output_dir)
+        output_path = os.path.join(os.path.dirname(__file__), "..", "data", output_dir)
         os.makedirs(output_path, exist_ok=True)
 
         if year_terms == "all":
@@ -276,7 +307,6 @@ class CourseExplorerScraper:
             for year in years:
                 terms = self.get_available_terms(year)
                 for term in terms:
-                    # Extract term name from href (e.g., "spring" from ".../2024/spring.xml")
                     term_name = term["href"].split("/")[-1].replace(".xml", "")
                     year_terms.append((year, term_name))
             print(f"Will scrape {len(year_terms)} year/term combinations")
@@ -292,7 +322,7 @@ class CourseExplorerScraper:
             output_file = os.path.join(output_path, f"course_data_{year}_{term}.json")
 
             try:
-                data = self.scrape_all(output_file=output_file, delay_range=delay_range)
+                data = self.scrape_all(output_file=output_file, delay_range=delay_range, import_to_db=import_to_db)
                 all_results.append({
                     "year": year,
                     "term": term,
@@ -309,7 +339,6 @@ class CourseExplorerScraper:
                     "error": str(e)
                 })
 
-        # Save summary
         summary_file = os.path.join(output_path, "scrape_summary.json")
         with open(summary_file, "w") as f:
             json.dump(all_results, f, indent=2)
@@ -322,20 +351,10 @@ if __name__ == "__main__":
     scraper = CourseExplorerScraper(year="2025", term="spring")
 
     # Example: Scrape a single subject
-    # scraper.scrape_subject("CS", output_file="cs_courses.json")
-
-    # Example: Scrape a single term (default: 2025 spring)
-    # scraper.scrape_all(output_file="course_data.json")
+    # scraper.scrape_subject("CS")
 
     # Example: Scrape specific terms
-    # scraper.scrape_multiple_terms([
-    #     ("2024", "fall"),
-    #     ("2025", "spring"),
-    # ])
-
-    # Example: Scrape ALL available years and terms (2004-2026, ~90 terms)
-    # WARNING: This will take many hours and make thousands of requests
-    # scraper.scrape_multiple_terms("all")
+    # scraper.scrape_multiple_terms([("2024", "fall"), ("2025", "spring")])
 
     # Default: scrape current term
-    scraper.scrape_all(output_file="course_data.json")
+    scraper.scrape_all()
