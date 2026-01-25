@@ -209,8 +209,8 @@ __marimo__/
 # Project-specific
 
 # Database (generated, can be rebuilt from scrapers)
-*.db
-data/*.db
+#*.db
+#data/*.db
 
 # Scraped JSON data (can be regenerated)
 data/*.json
