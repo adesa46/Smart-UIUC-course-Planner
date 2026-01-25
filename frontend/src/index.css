@@ -1,0 +1,21 @@
+/* Custom font - must be before tailwindcss import */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+@import "tailwindcss";
+
+/* UIUC Colors */
+@theme {
+  --color-illinois-orange: #E84A27;
+  --color-illinois-orange-dark: #C73E1F;
+  --color-illinois-blue: #13294B;
+  --color-illinois-blue-light: #1E3A5F;
+}
+
+/* Base styles */
+:root {
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+body {
+  @apply bg-white text-gray-900 antialiased;
+}

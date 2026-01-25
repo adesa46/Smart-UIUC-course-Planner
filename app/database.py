@@ -157,6 +157,86 @@ class Database:
                 )
             """)
 
+            # ==================== User & Plan Tables ====================
+
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS users (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    email TEXT NOT NULL UNIQUE,
+                    password_hash TEXT NOT NULL,
+                    name TEXT,
+                    major TEXT,
+                    start_year INTEGER,
+                    start_term TEXT,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS refresh_tokens (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    token TEXT NOT NULL UNIQUE,
+                    expires_at TIMESTAMP NOT NULL,
+                    revoked INTEGER DEFAULT 0,
+                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                )
+            """)
+
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS plans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    name TEXT NOT NULL DEFAULT 'My Plan',
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                )
+            """)
+
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS plan_semesters (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    plan_id INTEGER NOT NULL,
+                    year INTEGER NOT NULL,
+                    term TEXT NOT NULL CHECK(term IN ('fall', 'spring', 'summer', 'winter')),
+                    sort_order INTEGER NOT NULL,
+                    FOREIGN KEY (plan_id) REFERENCES plans(id) ON DELETE CASCADE,
+                    UNIQUE(plan_id, year, term)
+                )
+            """)
+
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS planned_courses (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    semester_id INTEGER NOT NULL,
+                    course_id INTEGER,
+                    custom_name TEXT,
+                    custom_subject TEXT,
+                    custom_number TEXT,
+                    credit_hours INTEGER NOT NULL,
+                    status TEXT DEFAULT 'planned' CHECK(status IN ('planned', 'completed', 'in_progress')),
+                    is_transfer INTEGER DEFAULT 0,
+                    notes TEXT,
+                    FOREIGN KEY (semester_id) REFERENCES plan_semesters(id) ON DELETE CASCADE,
+                    FOREIGN KEY (course_id) REFERENCES courses(id)
+                )
+            """)
+
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS prior_credits (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    plan_id INTEGER NOT NULL,
+                    course_id INTEGER,
+                    custom_name TEXT,
+                    credit_hours INTEGER NOT NULL,
+                    source TEXT,
+                    FOREIGN KEY (plan_id) REFERENCES plans(id) ON DELETE CASCADE,
+                    FOREIGN KEY (course_id) REFERENCES courses(id)
+                )
+            """)
+
             # Create indexes
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_courses_subject ON courses(subject_code)")
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_course_gpa_professor ON course_gpa(professor_id)")
@@ -164,6 +244,10 @@ class Database:
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_sections_course ON sections(course_id)")
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_sections_term ON sections(year, term)")
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_professors_name ON professors(name)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_plans_user ON plans(user_id)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_plan_semesters_plan ON plan_semesters(plan_id)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_planned_courses_semester ON planned_courses(semester_id)")
 
     # ==================== Professor Methods ====================
 
@@ -601,6 +685,318 @@ class Database:
                 cursor.execute(f"SELECT COUNT(*) as count FROM {table}")
                 stats[table] = cursor.fetchone()["count"]
             return stats
+
+
+    # ==================== User Methods ====================
+
+    def create_user(self, email, password_hash, name=None, major=None, start_year=None, start_term=None):
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT INTO users (email, password_hash, name, major, start_year, start_term)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (email, password_hash, name, major, start_year, start_term))
+            return cursor.lastrowid
+
+    def get_user_by_email(self, email):
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM users WHERE email = ?", (email,))
+            row = cursor.fetchone()
+            return dict(row) if row else None
+
+    def get_user_by_id(self, user_id):
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM users WHERE id = ?", (user_id,))
+            row = cursor.fetchone()
+            return dict(row) if row else None
+
+    def update_user(self, user_id, **kwargs):
+        allowed_fields = ['name', 'major', 'start_year', 'start_term']
+        updates = {k: v for k, v in kwargs.items() if k in allowed_fields and v is not None}
+        if not updates:
+            return self.get_user_by_id(user_id)
+
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            set_clause = ", ".join([f"{k} = ?" for k in updates.keys()])
+            set_clause += ", updated_at = CURRENT_TIMESTAMP"
+            values = list(updates.values()) + [user_id]
+            cursor.execute(f"UPDATE users SET {set_clause} WHERE id = ?", values)
+            return self.get_user_by_id(user_id)
+
+    # ==================== Refresh Token Methods ====================
+
+    def add_refresh_token(self, user_id, token, expires_at):
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT INTO refresh_tokens (user_id, token, expires_at)
+                VALUES (?, ?, ?)
+            """, (user_id, token, expires_at))
+            return cursor.lastrowid
+
+    def get_refresh_token(self, token):
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT * FROM refresh_tokens
+                WHERE token = ? AND revoked = 0 AND expires_at > datetime('now')
+            """, (token,))
+            row = cursor.fetchone()
+            return dict(row) if row else None
+
+    def revoke_refresh_token(self, token):
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("UPDATE refresh_tokens SET revoked = 1 WHERE token = ?", (token,))
+
+    def revoke_user_tokens(self, user_id):
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("UPDATE refresh_tokens SET revoked = 1 WHERE user_id = ?", (user_id,))
+
+    # ==================== Plan Methods ====================
+
+    def create_plan(self, user_id, name="My Plan", start_year=None, start_term=None):
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT INTO plans (user_id, name)
+                VALUES (?, ?)
+            """, (user_id, name))
+            plan_id = cursor.lastrowid
+
+            # Generate 8 semesters if start info provided
+            if start_year and start_term:
+                year = start_year
+                term = start_term
+                for i in range(8):
+                    cursor.execute("""
+                        INSERT INTO plan_semesters (plan_id, year, term, sort_order)
+                        VALUES (?, ?, ?, ?)
+                    """, (plan_id, year, term, i))
+                    if term == 'fall':
+                        term = 'spring'
+                        year += 1
+                    else:
+                        term = 'fall'
+
+            return plan_id
+
+    def get_user_plans(self, user_id):
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT p.id, p.name, p.created_at,
+                       COUNT(DISTINCT ps.id) as semester_count,
+                       COALESCE(SUM(pc.credit_hours), 0) as total_credits
+                FROM plans p
+                LEFT JOIN plan_semesters ps ON p.id = ps.plan_id
+                LEFT JOIN planned_courses pc ON ps.id = pc.semester_id
+                WHERE p.user_id = ?
+                GROUP BY p.id
+                ORDER BY p.created_at DESC
+            """, (user_id,))
+            return [dict(row) for row in cursor.fetchall()]
+
+    def get_plan(self, plan_id, user_id=None):
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            if user_id:
+                cursor.execute("SELECT * FROM plans WHERE id = ? AND user_id = ?", (plan_id, user_id))
+            else:
+                cursor.execute("SELECT * FROM plans WHERE id = ?", (plan_id,))
+            row = cursor.fetchone()
+            if not row:
+                return None
+
+            plan = dict(row)
+
+            # Get semesters with courses
+            cursor.execute("""
+                SELECT * FROM plan_semesters WHERE plan_id = ? ORDER BY sort_order
+            """, (plan_id,))
+            semesters = []
+            for sem_row in cursor.fetchall():
+                semester = dict(sem_row)
+                cursor.execute("""
+                    SELECT pc.*, c.subject_code, c.number, c.title, c.description, c.credit_hours as course_credits
+                    FROM planned_courses pc
+                    LEFT JOIN courses c ON pc.course_id = c.id
+                    WHERE pc.semester_id = ?
+                """, (semester["id"],))
+                courses = []
+                for course_row in cursor.fetchall():
+                    course_dict = dict(course_row)
+                    if course_dict.get("course_id"):
+                        course_dict["course"] = {
+                            "id": course_dict["course_id"],
+                            "subject_code": course_dict.pop("subject_code", None),
+                            "number": course_dict.pop("number", None),
+                            "title": course_dict.pop("title", None),
+                            "description": course_dict.pop("description", None),
+                            "credit_hours": course_dict.pop("course_credits", None),
+                        }
+                    else:
+                        course_dict["course"] = None
+                        course_dict.pop("subject_code", None)
+                        course_dict.pop("number", None)
+                        course_dict.pop("title", None)
+                        course_dict.pop("description", None)
+                        course_dict.pop("course_credits", None)
+                    courses.append(course_dict)
+                semester["courses"] = courses
+                semesters.append(semester)
+            plan["semesters"] = semesters
+
+            # Get prior credits
+            cursor.execute("""
+                SELECT pc.*, c.subject_code, c.number, c.title
+                FROM prior_credits pc
+                LEFT JOIN courses c ON pc.course_id = c.id
+                WHERE pc.plan_id = ?
+            """, (plan_id,))
+            prior_credits = []
+            for row in cursor.fetchall():
+                credit = dict(row)
+                if credit.get("course_id"):
+                    credit["course"] = {
+                        "id": credit["course_id"],
+                        "subject_code": credit.pop("subject_code", None),
+                        "number": credit.pop("number", None),
+                        "title": credit.pop("title", None),
+                    }
+                else:
+                    credit["course"] = None
+                    credit.pop("subject_code", None)
+                    credit.pop("number", None)
+                    credit.pop("title", None)
+                prior_credits.append(credit)
+            plan["prior_credits"] = prior_credits
+
+            return plan
+
+    def update_plan(self, plan_id, user_id, name=None):
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            if name:
+                cursor.execute("""
+                    UPDATE plans SET name = ?, updated_at = CURRENT_TIMESTAMP
+                    WHERE id = ? AND user_id = ?
+                """, (name, plan_id, user_id))
+            return self.get_plan(plan_id, user_id)
+
+    def delete_plan(self, plan_id, user_id):
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM plans WHERE id = ? AND user_id = ?", (plan_id, user_id))
+            return cursor.rowcount > 0
+
+    # ==================== Plan Semester Methods ====================
+
+    def add_plan_semester(self, plan_id, year, term, user_id=None):
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            # Verify plan ownership if user_id provided
+            if user_id:
+                cursor.execute("SELECT id FROM plans WHERE id = ? AND user_id = ?", (plan_id, user_id))
+                if not cursor.fetchone():
+                    return None
+
+            # Get max sort_order
+            cursor.execute("SELECT MAX(sort_order) as max_order FROM plan_semesters WHERE plan_id = ?", (plan_id,))
+            row = cursor.fetchone()
+            sort_order = (row["max_order"] or -1) + 1
+
+            cursor.execute("""
+                INSERT INTO plan_semesters (plan_id, year, term, sort_order)
+                VALUES (?, ?, ?, ?)
+            """, (plan_id, year, term, sort_order))
+            semester_id = cursor.lastrowid
+
+            cursor.execute("SELECT * FROM plan_semesters WHERE id = ?", (semester_id,))
+            return dict(cursor.fetchone())
+
+    def delete_plan_semester(self, plan_id, semester_id, user_id=None):
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            if user_id:
+                cursor.execute("SELECT id FROM plans WHERE id = ? AND user_id = ?", (plan_id, user_id))
+                if not cursor.fetchone():
+                    return False
+            cursor.execute("DELETE FROM plan_semesters WHERE id = ? AND plan_id = ?", (semester_id, plan_id))
+            return cursor.rowcount > 0
+
+    # ==================== Planned Course Methods ====================
+
+    def add_planned_course(self, semester_id, course_id=None, custom_name=None, credit_hours=3, status="planned"):
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT INTO planned_courses (semester_id, course_id, custom_name, credit_hours, status)
+                VALUES (?, ?, ?, ?, ?)
+            """, (semester_id, course_id, custom_name, credit_hours, status))
+            course_id_inserted = cursor.lastrowid
+
+            # Return the created course with details
+            cursor.execute("""
+                SELECT pc.*, c.subject_code, c.number, c.title, c.description, c.credit_hours as course_credits
+                FROM planned_courses pc
+                LEFT JOIN courses c ON pc.course_id = c.id
+                WHERE pc.id = ?
+            """, (course_id_inserted,))
+            row = cursor.fetchone()
+            if not row:
+                return None
+
+            course_dict = dict(row)
+            if course_dict.get("course_id"):
+                course_dict["course"] = {
+                    "id": course_dict["course_id"],
+                    "subject_code": course_dict.pop("subject_code", None),
+                    "number": course_dict.pop("number", None),
+                    "title": course_dict.pop("title", None),
+                    "description": course_dict.pop("description", None),
+                    "credit_hours": course_dict.pop("course_credits", None),
+                }
+            else:
+                course_dict["course"] = None
+                course_dict.pop("subject_code", None)
+                course_dict.pop("number", None)
+                course_dict.pop("title", None)
+                course_dict.pop("description", None)
+                course_dict.pop("course_credits", None)
+
+            return course_dict
+
+    def update_planned_course(self, course_id, **kwargs):
+        allowed_fields = ['semester_id', 'status', 'notes', 'credit_hours']
+        updates = {k: v for k, v in kwargs.items() if k in allowed_fields}
+        if not updates:
+            return None
+
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            set_clause = ", ".join([f"{k} = ?" for k in updates.keys()])
+            values = list(updates.values()) + [course_id]
+            cursor.execute(f"UPDATE planned_courses SET {set_clause} WHERE id = ?", values)
+
+            cursor.execute("""
+                SELECT pc.*, c.subject_code, c.number, c.title
+                FROM planned_courses pc
+                LEFT JOIN courses c ON pc.course_id = c.id
+                WHERE pc.id = ?
+            """, (course_id,))
+            row = cursor.fetchone()
+            return dict(row) if row else None
+
+    def delete_planned_course(self, course_id):
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM planned_courses WHERE id = ?", (course_id,))
+            return cursor.rowcount > 0
 
 
 def get_db():

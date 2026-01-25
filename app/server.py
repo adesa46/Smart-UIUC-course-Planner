@@ -1,11 +1,47 @@
+import os
+import secrets
+from datetime import datetime, timedelta
+from functools import wraps
+
 from flask import Flask, jsonify, request
 from flask_cors import CORS
+
+try:
+    import bcrypt
+    from flask_jwt_extended import (
+        JWTManager, create_access_token, create_refresh_token,
+        jwt_required, get_jwt_identity, get_jwt
+    )
+    AUTH_ENABLED = True
+except ImportError:
+    AUTH_ENABLED = False
+    print("Warning: bcrypt or flask-jwt-extended not installed. Auth endpoints disabled.")
+
 from .database import Database
 
 app = Flask(__name__)
-CORS(app)
+CORS(app, supports_credentials=True)
+
+# JWT Configuration
+app.config['JWT_SECRET_KEY'] = os.environ.get('JWT_SECRET_KEY', secrets.token_hex(32))
+app.config['JWT_ACCESS_TOKEN_EXPIRES'] = timedelta(minutes=15)
+app.config['JWT_REFRESH_TOKEN_EXPIRES'] = timedelta(days=7)
+app.config['JWT_TOKEN_LOCATION'] = ['headers']
+
+if AUTH_ENABLED:
+    jwt = JWTManager(app)
 
 db = Database()
+
+
+def auth_required(f):
+    """Decorator that requires authentication if AUTH_ENABLED, otherwise passes through."""
+    if not AUTH_ENABLED:
+        @wraps(f)
+        def wrapper(*args, **kwargs):
+            return f(*args, **kwargs)
+        return wrapper
+    return jwt_required()(f)
 
 
 @app.route('/')
@@ -156,6 +192,335 @@ def get_sections(subject, number):
 @app.route('/api/stats', methods=['GET'])
 def get_stats():
     return jsonify(db.get_stats())
+
+
+# ==================== Authentication Endpoints ====================
+
+@app.route('/api/auth/register', methods=['POST'])
+def register():
+    if not AUTH_ENABLED:
+        return jsonify({"error": "Authentication not enabled"}), 503
+
+    data = request.get_json()
+    if not data:
+        return jsonify({"error": "No data provided"}), 400
+
+    email = data.get('email')
+    password = data.get('password')
+
+    if not email or not password:
+        return jsonify({"error": "Email and password are required"}), 400
+
+    if len(password) < 6:
+        return jsonify({"error": "Password must be at least 6 characters"}), 400
+
+    # Check if user exists
+    existing_user = db.get_user_by_email(email)
+    if existing_user:
+        return jsonify({"error": "Email already registered"}), 400
+
+    # Hash password
+    password_hash = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+
+    # Create user
+    user_id = db.create_user(
+        email=email,
+        password_hash=password_hash,
+        name=data.get('name'),
+        major=data.get('major'),
+        start_year=data.get('start_year'),
+        start_term=data.get('start_term')
+    )
+
+    user = db.get_user_by_id(user_id)
+    del user['password_hash']
+
+    # Create tokens
+    access_token = create_access_token(identity=str(user_id))
+
+    return jsonify({
+        "user": user,
+        "access_token": access_token
+    }), 201
+
+
+@app.route('/api/auth/login', methods=['POST'])
+def login():
+    if not AUTH_ENABLED:
+        return jsonify({"error": "Authentication not enabled"}), 503
+
+    data = request.get_json()
+    if not data:
+        return jsonify({"error": "No data provided"}), 400
+
+    email = data.get('email')
+    password = data.get('password')
+
+    if not email or not password:
+        return jsonify({"error": "Email and password are required"}), 400
+
+    user = db.get_user_by_email(email)
+    if not user:
+        return jsonify({"error": "Invalid email or password"}), 401
+
+    if not bcrypt.checkpw(password.encode('utf-8'), user['password_hash'].encode('utf-8')):
+        return jsonify({"error": "Invalid email or password"}), 401
+
+    # Create tokens
+    access_token = create_access_token(identity=str(user['id']))
+
+    user_response = dict(user)
+    del user_response['password_hash']
+
+    return jsonify({
+        "user": user_response,
+        "access_token": access_token
+    })
+
+
+@app.route('/api/auth/logout', methods=['POST'])
+def logout():
+    # In a more complete implementation, we would revoke the token
+    return jsonify({"message": "Logged out successfully"})
+
+
+@app.route('/api/auth/refresh', methods=['POST'])
+@auth_required
+def refresh():
+    if not AUTH_ENABLED:
+        return jsonify({"error": "Authentication not enabled"}), 503
+
+    current_user = get_jwt_identity()
+    access_token = create_access_token(identity=current_user)
+    return jsonify({"access_token": access_token})
+
+
+@app.route('/api/auth/me', methods=['GET'])
+@auth_required
+def get_me():
+    if not AUTH_ENABLED:
+        return jsonify({"error": "Authentication not enabled"}), 503
+
+    user_id = int(get_jwt_identity())
+    user = db.get_user_by_id(user_id)
+    if not user:
+        return jsonify({"error": "User not found"}), 404
+
+    del user['password_hash']
+    return jsonify(user)
+
+
+@app.route('/api/auth/me', methods=['PUT'])
+@auth_required
+def update_me():
+    if not AUTH_ENABLED:
+        return jsonify({"error": "Authentication not enabled"}), 503
+
+    user_id = int(get_jwt_identity())
+    data = request.get_json()
+
+    user = db.update_user(user_id, **data)
+    if not user:
+        return jsonify({"error": "User not found"}), 404
+
+    del user['password_hash']
+    return jsonify(user)
+
+
+# ==================== Plan Endpoints ====================
+
+@app.route('/api/plans', methods=['GET'])
+@auth_required
+def get_plans():
+    if not AUTH_ENABLED:
+        return jsonify({"error": "Authentication not enabled"}), 503
+
+    user_id = int(get_jwt_identity())
+    plans = db.get_user_plans(user_id)
+    return jsonify(plans)
+
+
+@app.route('/api/plans', methods=['POST'])
+@auth_required
+def create_plan():
+    if not AUTH_ENABLED:
+        return jsonify({"error": "Authentication not enabled"}), 503
+
+    user_id = int(get_jwt_identity())
+    data = request.get_json() or {}
+
+    name = data.get('name', 'My Plan')
+    start_year = data.get('start_year')
+    start_term = data.get('start_term')
+
+    # If no start info provided, try to get from user
+    if not start_year or not start_term:
+        user = db.get_user_by_id(user_id)
+        if user:
+            start_year = start_year or user.get('start_year') or datetime.now().year
+            start_term = start_term or user.get('start_term') or 'fall'
+
+    plan_id = db.create_plan(user_id, name, start_year, start_term)
+    plan = db.get_plan(plan_id, user_id)
+
+    return jsonify(plan), 201
+
+
+@app.route('/api/plans/<int:plan_id>', methods=['GET'])
+@auth_required
+def get_plan(plan_id):
+    if not AUTH_ENABLED:
+        return jsonify({"error": "Authentication not enabled"}), 503
+
+    user_id = int(get_jwt_identity())
+    plan = db.get_plan(plan_id, user_id)
+
+    if not plan:
+        return jsonify({"error": "Plan not found"}), 404
+
+    return jsonify(plan)
+
+
+@app.route('/api/plans/<int:plan_id>', methods=['PUT'])
+@auth_required
+def update_plan(plan_id):
+    if not AUTH_ENABLED:
+        return jsonify({"error": "Authentication not enabled"}), 503
+
+    user_id = int(get_jwt_identity())
+    data = request.get_json() or {}
+
+    plan = db.update_plan(plan_id, user_id, name=data.get('name'))
+    if not plan:
+        return jsonify({"error": "Plan not found"}), 404
+
+    return jsonify(plan)
+
+
+@app.route('/api/plans/<int:plan_id>', methods=['DELETE'])
+@auth_required
+def delete_plan(plan_id):
+    if not AUTH_ENABLED:
+        return jsonify({"error": "Authentication not enabled"}), 503
+
+    user_id = int(get_jwt_identity())
+    success = db.delete_plan(plan_id, user_id)
+
+    if not success:
+        return jsonify({"error": "Plan not found"}), 404
+
+    return jsonify({"message": "Plan deleted"})
+
+
+# ==================== Plan Semester Endpoints ====================
+
+@app.route('/api/plans/<int:plan_id>/semesters', methods=['POST'])
+@auth_required
+def add_semester(plan_id):
+    if not AUTH_ENABLED:
+        return jsonify({"error": "Authentication not enabled"}), 503
+
+    user_id = int(get_jwt_identity())
+    data = request.get_json()
+
+    if not data or 'year' not in data or 'term' not in data:
+        return jsonify({"error": "Year and term are required"}), 400
+
+    semester = db.add_plan_semester(plan_id, data['year'], data['term'], user_id)
+    if not semester:
+        return jsonify({"error": "Plan not found"}), 404
+
+    semester['courses'] = []
+    return jsonify(semester), 201
+
+
+@app.route('/api/plans/<int:plan_id>/semesters/<int:semester_id>', methods=['DELETE'])
+@auth_required
+def delete_semester(plan_id, semester_id):
+    if not AUTH_ENABLED:
+        return jsonify({"error": "Authentication not enabled"}), 503
+
+    user_id = int(get_jwt_identity())
+    success = db.delete_plan_semester(plan_id, semester_id, user_id)
+
+    if not success:
+        return jsonify({"error": "Semester not found"}), 404
+
+    return jsonify({"message": "Semester deleted"})
+
+
+# ==================== Planned Course Endpoints ====================
+
+@app.route('/api/plans/<int:plan_id>/semesters/<int:semester_id>/courses', methods=['POST'])
+@auth_required
+def add_course_to_semester(plan_id, semester_id):
+    if not AUTH_ENABLED:
+        return jsonify({"error": "Authentication not enabled"}), 503
+
+    user_id = int(get_jwt_identity())
+
+    # Verify plan ownership
+    plan = db.get_plan(plan_id, user_id)
+    if not plan:
+        return jsonify({"error": "Plan not found"}), 404
+
+    # Verify semester belongs to plan
+    semester_exists = any(s['id'] == semester_id for s in plan['semesters'])
+    if not semester_exists:
+        return jsonify({"error": "Semester not found"}), 404
+
+    data = request.get_json() or {}
+    course = db.add_planned_course(
+        semester_id=semester_id,
+        course_id=data.get('course_id'),
+        custom_name=data.get('custom_name'),
+        credit_hours=data.get('credit_hours', 3),
+        status=data.get('status', 'planned')
+    )
+
+    return jsonify(course), 201
+
+
+@app.route('/api/plans/<int:plan_id>/courses/<int:course_id>', methods=['PUT'])
+@auth_required
+def update_course_in_plan(plan_id, course_id):
+    if not AUTH_ENABLED:
+        return jsonify({"error": "Authentication not enabled"}), 503
+
+    user_id = int(get_jwt_identity())
+
+    # Verify plan ownership
+    plan = db.get_plan(plan_id, user_id)
+    if not plan:
+        return jsonify({"error": "Plan not found"}), 404
+
+    data = request.get_json() or {}
+    course = db.update_planned_course(course_id, **data)
+
+    if not course:
+        return jsonify({"error": "Course not found"}), 404
+
+    return jsonify(course)
+
+
+@app.route('/api/plans/<int:plan_id>/courses/<int:course_id>', methods=['DELETE'])
+@auth_required
+def delete_course_from_plan(plan_id, course_id):
+    if not AUTH_ENABLED:
+        return jsonify({"error": "Authentication not enabled"}), 503
+
+    user_id = int(get_jwt_identity())
+
+    # Verify plan ownership
+    plan = db.get_plan(plan_id, user_id)
+    if not plan:
+        return jsonify({"error": "Plan not found"}), 404
+
+    success = db.delete_planned_course(course_id)
+    if not success:
+        return jsonify({"error": "Course not found"}), 404
+
+    return jsonify({"message": "Course removed"})
 
 
 def create_app():

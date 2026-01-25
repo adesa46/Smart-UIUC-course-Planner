@@ -16,6 +16,7 @@ UIUC-course-website/
 │   └── database.py      # SQLite database layer
 ├── scrapers/
 │   ├── __init__.py
+│   ├── engine.py           # Orchestrates all scrapers
 │   ├── gpa_scraper.py      # Wade Fagen's GPA dataset
 │   ├── rmp_scraper.py      # Rate My Professor
 │   └── course_scraper.py   # UIUC Course Explorer
@@ -37,7 +38,10 @@ python run.py
 
 # Run scrape engine (recommended - runs all scrapers in order)
 python -m scrapers.engine                           # Full scrape (all subjects)
+python -m scrapers.engine --year 2025 --term fall   # Specific year/term
 python -m scrapers.engine --subjects CS ECE         # Specific subjects only
+python -m scrapers.engine --skip-gpa                # Skip GPA scraper
+python -m scrapers.engine --skip-courses            # Skip Course Explorer scraper
 python -m scrapers.engine --skip-rmp                # Skip Rate My Professor
 python -m scrapers.engine --rmp-limit 10            # Limit RMP to 10 professors (testing)
 python -m scrapers.engine --only-gpa                # Only run GPA scraper
