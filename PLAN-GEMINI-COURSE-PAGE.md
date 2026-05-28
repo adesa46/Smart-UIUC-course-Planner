@@ -12,7 +12,7 @@ Build the individual course detail page with prerequisite visualization, GPA cha
 - **Styling**: Tailwind CSS + shadcn/ui
 - **Charts**: Recharts
 - **Animations**: Framer Motion
-- **Icons**: Lucide React
+- **Icons**: Lucide React 
 - **Data Fetching**: Axios + React Query
 
 ---

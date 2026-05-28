@@ -16,6 +16,7 @@ interface AuthState {
   isAuthenticated: boolean;
 
   loginWithGoogle: (credential: string) => Promise<void>;
+  loginAsGuest: () => void;
   logout: () => Promise<void>;
   loadUser: () => Promise<void>;
   updateProfile: (data: Partial<User>) => void;
@@ -63,6 +64,30 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
+  loginAsGuest: () => {
+    const guestToken = 'guest_' + Date.now();
+    localStorage.setItem('access_token', guestToken);
+
+    const user: User = {
+      id: 0,
+      email: 'guest@uiuc.edu',
+      name: 'Guest User',
+      major: null,
+      start_year: new Date().getFullYear(),
+      start_term: 'fall',
+      created_at: new Date().toISOString(),
+    };
+
+    localStorage.setItem('user', JSON.stringify(user));
+
+    set({
+      user,
+      token: guestToken,
+      isAuthenticated: true,
+      isLoading: false,
+    });
+  },
+
   logout: async () => {
     localStorage.removeItem('access_token');
     localStorage.removeItem('user');
@@ -82,10 +107,26 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     set({ isLoading: true });
     try {
-      // Try to get user from localStorage first (for Google auth)
+      // Try to get user from localStorage first (for Google auth and guest)
       const storedUser = localStorage.getItem('user');
       if (storedUser) {
         const user = JSON.parse(storedUser) as User;
+        set({ user, isAuthenticated: true, isLoading: false });
+        return;
+      }
+
+      // For guest tokens, just set as authenticated
+      if (token.startsWith('guest_')) {
+        const user: User = {
+          id: 0,
+          email: 'guest@uiuc.edu',
+          name: 'Guest User',
+          major: null,
+          start_year: new Date().getFullYear(),
+          start_term: 'fall',
+          created_at: new Date().toISOString(),
+        };
+        localStorage.setItem('user', JSON.stringify(user));
         set({ user, isAuthenticated: true, isLoading: false });
         return;
       }

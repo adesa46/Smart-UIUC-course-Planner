@@ -50,7 +50,7 @@ def run_gpa_scraper():
     download_gpa_data()
 
 
-def run_course_scraper(year="2025", term="spring", subjects=None):
+def run_course_scraper(year="2026", term="fall", subjects=None):
     """
     Run the Course Explorer scraper.
 
@@ -126,7 +126,7 @@ def run_rmp_scraper(professor_names=None, limit=None):
     scrape_professors(formatted_names)
 
 
-def run_all(year="2025", term="spring", subjects=None, rmp_limit=None, skip_gpa=False, skip_courses=False, skip_rmp=False):
+def run_all(year="2026", term="fall", subjects=None, rmp_limit=None, skip_gpa=False, skip_courses=False, skip_rmp=False):
     """
     Run all scrapers in sequence.
 
@@ -178,9 +178,9 @@ def run_all(year="2025", term="spring", subjects=None, rmp_limit=None, skip_gpa=
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="UIUC Course Data Scrape Engine")
 
-    parser.add_argument("--year", default="2025", help="Year to scrape (default: 2025)")
-    parser.add_argument("--term", default="spring", help="Term to scrape (default: spring)")
-    parser.add_argument("--subjects", nargs="+", help="Specific subjects to scrape (e.g., CS ECE)")
+    parser.add_argument("--year", default="2026", help="Year to scrape (default: 2026)")
+    parser.add_argument("--term", default="fall", help="Term to scrape (default: fall)")
+    parser.add_argument("--subjects", nargs="+", default=["CS", "MATH", "STAT"], help="Specific subjects to scrape (e.g., CS ECE)")
     parser.add_argument("--rmp-limit", type=int, help="Limit number of RMP professors (for testing)")
     parser.add_argument("--skip-gpa", action="store_true", help="Skip GPA scraper")
     parser.add_argument("--skip-courses", action="store_true", help="Skip Course Explorer scraper")

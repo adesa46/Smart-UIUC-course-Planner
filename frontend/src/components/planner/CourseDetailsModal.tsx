@@ -1,11 +1,11 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, BookOpen, BarChart3, Calendar, Star, Users, Clock, MapPin, Loader2 } from 'lucide-react';
+import { X, BookOpen, BarChart3, Calendar, Star, Users, Clock, MapPin, Loader2, TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { useUIStore } from '../../stores';
 import * as coursesApi from '../../api/courses';
 import type { Course, Section, GPARecord, ProfessorRating } from '../../types';
 
-type TabType = 'overview' | 'gpa' | 'sections';
+type TabType = 'overview' | 'professors' | 'sections';
 
 interface GPAData {
   course: string;
@@ -55,30 +55,24 @@ export function CourseDetailsModal() {
       setGpaData(gpa);
       setSections(sectionData);
 
-      // Get unique instructor names from sections
-      const instructorNames = new Set<string>();
+      // We no longer need to fetch RMP separately because it's included in sectionData's instructors!
+      const ratings: Record<string, ProfessorRating> = {};
       sectionData.forEach(section => {
         section.meetings.forEach(meeting => {
           meeting.instructors.forEach(instructor => {
-            instructorNames.add(instructor);
+            if (instructor.rmp_rating) {
+              ratings[instructor.name] = {
+                name: instructor.name,
+                department: instructor.department,
+                rating: instructor.rmp_rating,
+                difficulty: instructor.rmp_difficulty,
+                num_ratings: instructor.rmp_num_ratings,
+                would_take_again: instructor.rmp_would_take_again
+              };
+            }
           });
         });
       });
-
-      // Fetch RMP ratings for instructors
-      const ratings: Record<string, ProfessorRating> = {};
-      await Promise.all(
-        Array.from(instructorNames).map(async (name) => {
-          try {
-            const rmpData = await coursesApi.getRMPRating(name);
-            if (rmpData.length > 0) {
-              ratings[name] = rmpData[0];
-            }
-          } catch {
-            // Ignore errors for individual professor lookups
-          }
-        })
-      );
       setProfessorRatings(ratings);
     } catch (error) {
       console.error('Failed to load course details:', error);
@@ -96,7 +90,7 @@ export function CourseDetailsModal() {
 
   const tabs: { id: TabType; label: string; icon: typeof BookOpen }[] = [
     { id: 'overview', label: 'Overview', icon: BookOpen },
-    { id: 'gpa', label: 'GPA', icon: BarChart3 },
+    { id: 'professors', label: 'Professors & Grades', icon: Users },
     { id: 'sections', label: 'Sections', icon: Calendar },
   ];
 
@@ -199,8 +193,8 @@ export function CourseDetailsModal() {
                     </div>
                   )}
 
-                  {/* GPA Tab */}
-                  {activeTab === 'gpa' && (
+                  {/* Professors & Grades Tab */}
+                  {activeTab === 'professors' && (
                     <div className="space-y-4">
                       {gpaData ? (
                         <>
@@ -212,21 +206,66 @@ export function CourseDetailsModal() {
                           </div>
                           {gpaData.records.length > 0 && (
                             <div>
-                              <h3 className="text-sm font-medium text-gray-500 mb-3">GPA by Professor</h3>
-                              <div className="space-y-2">
+                              <h3 className="text-sm font-medium text-gray-500 mb-3">Professor Breakdown</h3>
+                              <div className="space-y-3">
                                 {gpaData.records
                                   .sort((a, b) => b.gpa - a.gpa)
-                                  .map((record, idx) => (
-                                    <div key={idx} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                                      <div className="flex items-center gap-2">
-                                        <Users className="h-4 w-4 text-gray-400" />
-                                        <span className="text-sm font-medium text-gray-900">{record.professor_name}</span>
+                                  .map((record, idx) => {
+                                    const rating = professorRatings[record.professor_name];
+                                    const disparity = record.gpa - gpaData.avg_gpa;
+                                    
+                                    return (
+                                      <div key={idx} className="flex flex-col p-4 border border-gray-100 bg-gray-50/50 rounded-lg shadow-sm">
+                                        <div className="flex items-center justify-between mb-2">
+                                          <div className="flex items-center gap-2">
+                                            <Users className="h-4 w-4 text-gray-400" />
+                                            <span className="text-base font-semibold text-gray-900">{record.professor_name}</span>
+                                          </div>
+                                          <span className={`px-2 py-1 rounded text-sm font-medium ${getGPAColor(record.gpa)}`}>
+                                            GPA: {record.gpa.toFixed(2)}
+                                          </span>
+                                        </div>
+                                        
+                                        <div className="grid grid-cols-2 gap-4 mt-2 pt-3 border-t border-gray-200/60">
+                                          {/* Grade Disparity */}
+                                          <div>
+                                            <span className="block text-xs text-gray-500 mb-1">Grade Disparity</span>
+                                            <div className={`flex items-center gap-1 text-sm font-medium ${
+                                              disparity > 0.05 ? 'text-emerald-600' : 
+                                              disparity < -0.05 ? 'text-rose-600' : 
+                                              'text-gray-500'
+                                            }`}>
+                                              {disparity > 0.05 ? <TrendingUp className="h-4 w-4" /> : 
+                                               disparity < -0.05 ? <TrendingDown className="h-4 w-4" /> : 
+                                               <Minus className="h-4 w-4" />}
+                                              {disparity > 0 ? '+' : ''}{disparity.toFixed(2)} 
+                                              <span className="text-xs text-gray-400 font-normal ml-1">vs Avg</span>
+                                            </div>
+                                          </div>
+                                          
+                                          {/* RMP Rating */}
+                                          <div>
+                                            <span className="block text-xs text-gray-500 mb-1">RateMyProfessor</span>
+                                            {rating ? (
+                                              <div className="flex items-center gap-2 text-sm">
+                                                <span className="flex items-center gap-1 font-medium text-amber-500">
+                                                  <Star className="h-4 w-4 fill-current" />
+                                                  {rating.rating?.toFixed(1) || 'N/A'}
+                                                </span>
+                                                {rating.difficulty && (
+                                                  <span className="text-xs text-gray-500">
+                                                    Diff: {rating.difficulty.toFixed(1)}
+                                                  </span>
+                                                )}
+                                              </div>
+                                            ) : (
+                                              <span className="text-sm text-gray-400 italic">No rating found</span>
+                                            )}
+                                          </div>
+                                        </div>
                                       </div>
-                                      <span className={`px-2 py-1 rounded text-sm font-medium ${getGPAColor(record.gpa)}`}>
-                                        {record.gpa.toFixed(2)}
-                                      </span>
-                                    </div>
-                                  ))}
+                                    );
+                                  })}
                               </div>
                             </div>
                           )}
@@ -234,7 +273,7 @@ export function CourseDetailsModal() {
                       ) : (
                         <div className="text-center py-8 text-gray-500">
                           <BarChart3 className="h-12 w-12 mx-auto mb-3 text-gray-300" />
-                          <p>No GPA data available for this course.</p>
+                          <p>No GPA or Professor data available for this course.</p>
                         </div>
                       )}
                     </div>
@@ -280,10 +319,10 @@ export function CourseDetailsModal() {
                                   {meeting.instructors.length > 0 && (
                                     <div className="mt-2 space-y-1">
                                       {meeting.instructors.map((instructor, iIdx) => {
-                                        const rating = professorRatings[instructor];
+                                        const rating = professorRatings[instructor.name];
                                         return (
                                           <div key={iIdx} className="flex items-center justify-between bg-gray-50 rounded px-2 py-1">
-                                            <span className="text-gray-900">{instructor}</span>
+                                            <span className="text-gray-900">{instructor.name}</span>
                                             {rating && rating.rating && (
                                               <div className="flex items-center gap-2 text-xs">
                                                 <span className="flex items-center gap-1 text-yellow-600">

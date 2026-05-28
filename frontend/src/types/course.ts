@@ -11,6 +11,7 @@ export interface Course {
 export interface GPARecord {
   professor_name: string;
   gpa: number;
+  students?: number;
 }
 
 export interface CourseWithGPA extends Course {
@@ -43,6 +44,16 @@ export interface Section {
   meetings: Meeting[];
 }
 
+export interface Instructor {
+  id: number;
+  name: string;
+  department: string | null;
+  rmp_rating: number | null;
+  rmp_difficulty: number | null;
+  rmp_num_ratings: number | null;
+  rmp_would_take_again: number | null;
+}
+
 export interface Meeting {
   id: number;
   type: string;
@@ -51,7 +62,7 @@ export interface Meeting {
   days_of_week: string | null;
   building_name: string | null;
   room_number: string | null;
-  instructors: string[];
+  instructors: Instructor[];
 }
 
 export interface Subject {

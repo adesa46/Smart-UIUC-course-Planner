@@ -1,6 +1,6 @@
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../stores';
-import { GraduationCap, AlertCircle } from 'lucide-react';
+import { GraduationCap, AlertCircle, UserCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
 import { useState } from 'react';
@@ -8,7 +8,7 @@ import { useState } from 'react';
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { loginWithGoogle, isLoading } = useAuthStore();
+  const { loginWithGoogle, loginAsGuest, isLoading } = useAuthStore();
   const [error, setError] = useState('');
 
   const from = (location.state as { from?: Location })?.from?.pathname || '/planner';
@@ -27,6 +27,11 @@ export default function LoginPage() {
 
   const handleGoogleError = () => {
     setError('Google sign-in failed. Please try again.');
+  };
+
+  const handleGuestLogin = () => {
+    loginAsGuest();
+    navigate(from, { replace: true });
   };
 
   return (
@@ -60,7 +65,7 @@ export default function LoginPage() {
             Welcome
           </h1>
           <p className="text-gray-500 text-center mb-6">
-            Sign in with your Google account to continue
+            Sign in to save your course plans
           </p>
 
           <AnimatePresence>
@@ -106,14 +111,42 @@ export default function LoginPage() {
             )}
           </motion.div>
 
+          {/* Divider */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.25 }}
+            className="flex items-center gap-4 my-6"
+          >
+            <div className="flex-1 border-t border-gray-200" />
+            <span className="text-sm text-gray-400">or</span>
+            <div className="flex-1 border-t border-gray-200" />
+          </motion.div>
+
+          {/* Guest Login Button */}
+          <motion.button
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 }}
+            whileHover={{ scale: 1.01 }}
+            whileTap={{ scale: 0.99 }}
+            onClick={handleGuestLogin}
+            className="w-full flex items-center justify-center gap-2 py-3 px-4 border border-gray-300 rounded-lg text-gray-700 font-medium hover:bg-gray-50 hover:border-gray-400 transition-colors"
+          >
+            <UserCircle className="h-5 w-5" />
+            Continue as Guest
+          </motion.button>
+          <p className="text-xs text-gray-400 text-center mt-2">
+            Data saved locally in your browser
+          </p>
+
           <motion.p
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ delay: 0.3 }}
+            transition={{ delay: 0.4 }}
             className="mt-6 text-center text-xs text-gray-400"
           >
             By signing in, you agree to our terms of service.
-            Your data is stored locally in your browser.
           </motion.p>
         </motion.div>
 

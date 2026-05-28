@@ -1,5 +1,5 @@
 /* Custom font - must be before tailwindcss import */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 
 @import "tailwindcss";
 
@@ -9,6 +9,16 @@
   --color-illinois-orange-dark: #C73E1F;
   --color-illinois-blue: #13294B;
   --color-illinois-blue-light: #1E3A5F;
+  --color-grainger-green: #2E7D32;
+  --color-grainger-green-light: #E8F5E9;
+  --color-grainger-amber: #F9A825;
+  --color-grainger-amber-light: #FFF8E1;
+  --color-grainger-red: #C62828;
+  --color-grainger-red-light: #FFEBEE;
+  --color-grainger-gray: #757575;
+  --color-planner-bg: #F5F5F5;
+  --color-planner-column: #FFFFFF;
+  --color-planner-border: #E0E0E0;
 }
 
 /* Base styles */
@@ -18,4 +28,35 @@
 
 body {
   @apply bg-white text-gray-900 antialiased;
+}
+
+/* Custom scrollbar for planner */
+.planner-scroll::-webkit-scrollbar {
+  height: 8px;
+}
+
+.planner-scroll::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 4px;
+}
+
+.planner-scroll::-webkit-scrollbar-thumb {
+  background: #c4c4c4;
+  border-radius: 4px;
+}
+
+.planner-scroll::-webkit-scrollbar-thumb:hover {
+  background: #a0a0a0;
+}
+
+/* Grade badge styles */
+.grade-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  line-height: 1.4;
 }

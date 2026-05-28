@@ -162,9 +162,13 @@ export const usePlanStore = create<PlanState>((set, get) => ({
         isLoading: false,
       });
       return newPlan;
-    } catch {
-      set({ error: 'Failed to create plan', isLoading: false });
-      throw new Error('Failed to create plan');
+    } catch (err) {
+      // Only set a generic error if no specific error was already set
+      const currentError = get().error;
+      if (!currentError) {
+        set({ error: 'Failed to create plan', isLoading: false });
+      }
+      throw err;
     }
   },
 

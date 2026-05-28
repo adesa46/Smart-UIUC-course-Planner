@@ -8,6 +8,8 @@ import io
 import requests
 import os
 import sys
+import time
+import random
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from app.database import Database
@@ -21,20 +23,49 @@ GPA_SCALE = {
     'D+': 1.33, 'D': 1.0, 'D-': 0.67, 'F': 0.0
 }
 
+# Realistic browser headers to avoid looking like a bot
+BROWSER_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/125.0.0.0 Safari/537.36"
+    ),
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Accept-Encoding": "gzip, deflate, br",
+    "Connection": "keep-alive",
+}
 
-def download_gpa_data(output_file=None, import_to_db=True):
+
+def download_gpa_data(output_file=None, import_to_db=True, max_retries=3):
     """
     Download and process GPA data from Wade Fagen's dataset.
 
     Args:
         output_file: Optional path to save JSON output
         import_to_db: Whether to import into database
+        max_retries: Number of retry attempts on failure
 
     Returns:
         Dictionary of GPA data by professor
     """
     print("Downloading GPA Dataset...")
-    response = requests.get(GPA_URL)
+
+    # Retry with exponential backoff
+    for attempt in range(max_retries):
+        try:
+            response = requests.get(GPA_URL, headers=BROWSER_HEADERS, timeout=30)
+            response.raise_for_status()
+            break
+        except requests.RequestException as e:
+            if attempt < max_retries - 1:
+                wait_time = (2 ** attempt) + random.uniform(1, 3)
+                print(f"  Request failed ({e}), retrying in {wait_time:.1f}s...")
+                time.sleep(wait_time)
+            else:
+                print(f"  Failed after {max_retries} attempts: {e}")
+                raise
+
     df = pd.read_csv(io.StringIO(response.content.decode('utf-8')))
 
     # Calculate weighted GPA for every row
@@ -63,10 +94,11 @@ def download_gpa_data(output_file=None, import_to_db=True):
         prof = row['Primary Instructor']
         course = f"{row['Subject']} {row['Number']}"
         gpa = row['Average_GPA']
+        students = int(row['Total_Students'])
 
         if prof not in gpa_data:
             gpa_data[prof] = {}
-        gpa_data[prof][course] = gpa
+        gpa_data[prof][course] = {"gpa": gpa, "students": students}
 
     # Save to JSON if output file specified
     if output_file:
@@ -80,12 +112,12 @@ def download_gpa_data(output_file=None, import_to_db=True):
         db = Database()
         count = 0
         for professor_name, courses in gpa_data.items():
-            for course_code, gpa in courses.items():
+            for course_code, data in courses.items():
                 parts = course_code.split()
                 if len(parts) >= 2:
                     subject_code = parts[0]
                     course_number = " ".join(parts[1:])
-                    db.add_gpa_record(professor_name, subject_code, course_number, gpa)
+                    db.add_gpa_record(professor_name, subject_code, course_number, data["gpa"], data["students"])
                     count += 1
         print(f"Imported {count} GPA records into database")
 

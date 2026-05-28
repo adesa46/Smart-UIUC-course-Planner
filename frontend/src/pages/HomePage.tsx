@@ -81,7 +81,7 @@ export default function HomePage() {
           {/* CTA Button */}
           <motion.div variants={itemVariants}>
             <Link
-              to={isAuthenticated ? '/planner' : '/register'}
+              to={isAuthenticated ? '/planner' : '/login'}
               className="inline-flex items-center gap-2 bg-illinois-orange text-white px-6 py-3 rounded-full font-medium hover:bg-illinois-orange-dark transition-colors shadow-lg hover:shadow-xl"
             >
               {isAuthenticated ? 'Go to Planner' : 'Get Started - It\'s Free'}

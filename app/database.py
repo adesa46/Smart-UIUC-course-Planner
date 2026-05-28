@@ -12,6 +12,15 @@ class Database:
         # Ensure data directory exists
         os.makedirs(os.path.dirname(db_path), exist_ok=True)
         self._init_db()
+        self._migrate_db()
+
+    def _migrate_db(self):
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            try:
+                cursor.execute("ALTER TABLE course_gpa ADD COLUMN students INTEGER DEFAULT 0")
+            except Exception:
+                pass # Column already exists
 
     @contextmanager
     def _get_connection(self):
@@ -310,26 +319,24 @@ class Database:
 
     # ==================== GPA Methods ====================
 
-    def add_gpa_record(self, professor_name, subject_code, course_number, gpa):
+    def add_gpa_record(self, professor_name, subject_code, course_number, gpa, students=0):
         professor_id = self.get_or_create_professor(professor_name)
         with self._get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("""
-                INSERT OR REPLACE INTO course_gpa
-                (professor_id, subject_code, course_number, gpa)
-                VALUES (?, ?, ?, ?)
-            """, (professor_id, subject_code, course_number, gpa))
+                INSERT OR REPLACE INTO course_gpa (professor_id, subject_code, course_number, gpa, students)
+                VALUES (?, ?, ?, ?, ?)
+            """, (professor_id, subject_code, course_number, gpa, students))
             return cursor.lastrowid
 
     def get_gpa_by_course(self, subject_code, course_number):
         with self._get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("""
-                SELECT p.name as professor_name, cg.gpa
+                SELECT p.name as professor_name, cg.gpa, cg.students
                 FROM course_gpa cg
                 JOIN professors p ON cg.professor_id = p.id
                 WHERE cg.subject_code = ? AND cg.course_number = ?
-                ORDER BY p.name
             """, (subject_code, course_number))
             return [dict(row) for row in cursor.fetchall()]
 
@@ -490,9 +497,16 @@ class Database:
             for meeting in cursor.fetchall():
                 meeting_dict = dict(meeting)
                 cursor.execute("""
-                    SELECT p.* FROM professors p
+                    SELECT p.*, 
+                           pr.rating as rmp_rating, 
+                           pr.difficulty as rmp_difficulty,
+                           pr.num_ratings as rmp_num_ratings,
+                           pr.would_take_again as rmp_would_take_again
+                    FROM professors p
                     JOIN meeting_instructors mi ON p.id = mi.professor_id
+                    LEFT JOIN professor_ratings pr ON p.id = pr.professor_id
                     WHERE mi.meeting_id = ?
+                    GROUP BY p.id
                 """, (meeting["id"],))
                 meeting_dict["instructors"] = [dict(i) for i in cursor.fetchall()]
                 meetings.append(meeting_dict)
@@ -662,8 +676,13 @@ class Database:
         result = dict(course)
         result["gpa_records"] = self.get_gpa_by_course(subject_code, course_number)
         if result["gpa_records"]:
-            gpas = [r["gpa"] for r in result["gpa_records"]]
-            result["avg_gpa"] = round(sum(gpas) / len(gpas), 2)
+            total_students = sum([r.get("students", 0) for r in result["gpa_records"]])
+            if total_students > 0:
+                weighted_gpa = sum([r["gpa"] * r.get("students", 0) for r in result["gpa_records"]]) / total_students
+                result["avg_gpa"] = round(weighted_gpa, 2)
+            else:
+                gpas = [r["gpa"] for r in result["gpa_records"]]
+                result["avg_gpa"] = round(sum(gpas) / len(gpas), 2)
 
         sections = self.get_sections(subject_code, course_number, year, term)
         result["sections"] = []

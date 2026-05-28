@@ -17,7 +17,7 @@ except ImportError:
     AUTH_ENABLED = False
     print("Warning: bcrypt or flask-jwt-extended not installed. Auth endpoints disabled.")
 
-from .database import Database
+from database import Database
 
 app = Flask(__name__)
 CORS(app, supports_credentials=True)
