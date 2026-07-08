@@ -1,10 +1,10 @@
-# UIUC Course Planner & Schedule Optimizer 🎓
+# Smart UIUC Course Planner 🎓
 
 A full-stack web application designed for UIUC students to plan their academic journeys, track degree progress, and automatically generate optimal course schedules.
 
 ---
 
-## Key Features
+## 🌟 Key Features
 
 1. **Academic Planner**:
    * Drag-and-drop course planning across semesters.
@@ -25,30 +25,42 @@ A full-stack web application designed for UIUC students to plan their academic j
 
 ---
 
-## Technical Stack
+## 🛠️ Technical Stack & Architecture
 
+### Stack
 * **Frontend**: React 18, Vite, TypeScript, Tailwind CSS, Framer Motion, Zustand
 * **Backend**: Flask (Python), SQLite3
 * **Scrapers**: RateMyProfessors scraper, UIUC Course Explorer parser
 
+### Architecture & Data Flow
+```text
+External Sources → Scrapers → SQLite Database → Flask API → JSON Responses
+```
+
+### Database Schema (`data/uiuc_courses.db`)
+- `professors` - name, department
+- `professor_ratings` - rating, difficulty, num_ratings, would_take_again
+- `subjects` - code, name, college_code, department info
+- `courses` - subject_code, number, title, description, credits
+- `course_gpa` - professor_id, subject_code, course_number, gpa
+- `sections` - course_id, crn, section_number, year, term, dates
+- `meetings` - section_id, type, time, days, building, room
+- `meeting_instructors` - meeting_id, professor_id
+
 ---
 
-## Getting Started
+## 🚀 Getting Started (Local Setup)
 
 ### Prerequisites
 * Python 3.10+
 * Node.js 18+
 
 ### Setup & Installation
-
 1. **Clone the repository**
 2. **Backend Setup**:
    ```bash
-   # Create a virtual environment
    python -m venv .venv
-   source .venv/bin/activate  # Or `.venv\Scripts\activate` on Windows
-   
-   # Install dependencies
+   source .venv/Scripts/activate  # Or `.venv/bin/activate` on Mac/Linux
    pip install -r requirements.txt
    ```
 3. **Frontend Setup**:
@@ -57,25 +69,56 @@ A full-stack web application designed for UIUC students to plan their academic j
    npm install
    ```
 
-### Running the Application
+### Running the Application (3 Terminals)
 
-1. **Start the Flask Backend**:
-   ```bash
-   # From the project root
-   python run.py
-   ```
-   The API will run on `http://127.0.0.1:5000`.
+**Terminal 1: Flask Backend Server**
+```bash
+# In the root folder
+source .venv/Scripts/activate
+python run.py
+```
+*API hosts at http://127.0.0.1:5000*
 
-2. **Start the Frontend Development Server**:
-   ```bash
-   cd frontend
-   npm run dev
-   ```
-   The client will run on `http://localhost:5173`.
+**Terminal 2: Vite Frontend Server**
+```bash
+cd frontend
+npm run dev
+```
+*Website hosts at http://localhost:5173*
+
+**Terminal 3 (Optional): Scrape/Populate Course Data**
+If your local SQLite database is empty, use this terminal to scrape UIUC Course Explorer, GPAs, and RMP ratings.
+```bash
+# In the root folder
+source .venv/Scripts/activate
+
+# Run for desired subjects:
+python -m scrapers.engine --subjects BIOE CS MATH STAT
+```
 
 ---
 
-## Data Sources & Attributions
+## 🔌 API Endpoints
+
+### GPA
+- `GET /api/gpa?course=CS128` - Search GPA by course
+- `GET /api/gpa?professor=Fagen` - Search GPA by professor
+- `GET /api/gpa/CS/128` - Get GPA for specific course
+
+### Professors
+- `GET /api/professors?q=Fagen` - Search professors
+- `GET /api/professors/<name>` - Get professor details with GPA and ratings
+- `GET /api/rmp?prof=<name>` - Get Rate My Professor data
+
+### Courses
+- `GET /api/subjects` - List all subjects
+- `GET /api/courses?q=machine%20learning` - Search courses
+- `GET /api/courses/CS/128` - Full course details
+- `GET /api/sections/CS/128` - Get sections with meetings/instructors
+
+---
+
+## 📊 Data Sources & Attributions
 
 * **Grade Disparities**: [Wade Fagen's Grade Disparity tool](https://waf.cs.illinois.edu/discovery/grade_disparity_between_sections_at_uiuc/)
 * **Ratings**: [Rate My Professors UIUC Page](https://www.ratemyprofessors.com)
