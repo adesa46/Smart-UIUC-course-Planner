@@ -14,6 +14,7 @@ export interface PlannedCourse {
   status: CourseStatus;
   is_transfer: boolean;
   notes: string | null;
+  selected_sections?: any[];
 }
 
 export interface Semester {

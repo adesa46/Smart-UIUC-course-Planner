@@ -94,9 +94,20 @@ function CourseSearchResultItem({
                       {meeting.instructors.length === 0 && <span className="text-xs text-gray-400 italic">No instructor assigned</span>}
                       {meeting.instructors.map((instructor, iIdx) => {
                         const rmp = instructor.rmp_rating;
+                        // Extract last name from instructor (Course Explorer format: "First Last" or "F Last")
                         const profLastName = instructor.name.split(' ').pop()?.toLowerCase() || '';
                         const matchingRecords = profLastName && profLastName !== 'staff'
-                          ? details.gpa_records?.filter(r => r.professor_name?.toLowerCase().includes(profLastName)) || []
+                          ? details.gpa_records?.filter(r => {
+                              const gpaName = r.professor_name?.toLowerCase() || '';
+                              // GPA dataset uses "Last, First" format, instructor uses "First Last"
+                              // Match if: GPA name starts with the last name (before comma),
+                              // or GPA name contains the last name as a word
+                              if (gpaName.includes(',')) {
+                                const gpaLastName = gpaName.split(',')[0].trim();
+                                return gpaLastName === profLastName;
+                              }
+                              return gpaName.includes(profLastName);
+                            }) || []
                           : [];
                         
                         let profGpa: number | undefined = undefined;
@@ -116,16 +127,17 @@ function CourseSearchResultItem({
                         return (
                           <div key={iIdx} className="text-xs">
                             <div className="flex justify-between items-center mb-1">
-                              <span className="font-semibold text-gray-800">{instructor.name}</span>
+                              <span className="font-semibold text-gray-800 truncate min-w-0 mr-2">{instructor.name}</span>
                               {profGpa && (
-                                <span className={`font-medium px-1.5 py-0.5 rounded ${profGpa >= 3.0 ? 'bg-green-50 text-green-700' : 'bg-yellow-50 text-yellow-700'}`}>
-                                  GPA {profGpa.toFixed(2)}
+                                <span className={`font-medium px-1.5 py-0.5 rounded whitespace-nowrap flex-shrink-0 ${profGpa >= 3.0 ? 'bg-green-50 text-green-700' : 'bg-yellow-50 text-yellow-700'}`}>
+                                  <span className="text-[10px] opacity-70 uppercase tracking-wider mr-1 font-semibold">Prof GPA:</span>
+                                  {profGpa.toFixed(2)}
                                 </span>
                               )}
                             </div>
                             <div className="flex items-center gap-3 text-gray-500 bg-gray-50/50 rounded p-1">
                               <div className="flex items-center gap-1">
-                                <span className="font-medium text-[10px] uppercase tracking-wider text-gray-400">RMP:</span>
+                                <span className="font-medium text-[10px] uppercase tracking-wider text-gray-400">Rating:</span>
                                 {rmp ? (
                                   <span className="flex items-center text-amber-500 font-bold">
                                     <Star className="h-3 w-3 fill-current mr-0.5" />
@@ -136,10 +148,9 @@ function CourseSearchResultItem({
                                 )}
                               </div>
                               {disparity !== null && (
-                                <div className="flex items-center gap-1">
-                                  <span className="font-medium text-[10px] uppercase tracking-wider text-gray-400">Disp:</span>
-                                  <span className={`font-bold flex items-center ${disparity > 0.05 ? 'text-emerald-600' : disparity < -0.05 ? 'text-rose-600' : 'text-gray-400'}`}>
-                                    {disparity > 0 ? '+' : ''}{disparity.toFixed(2)}
+                                <div className="flex items-center gap-1 ml-2">
+                                  <span className={`font-bold flex items-center text-[10px] ${disparity > 0.05 ? 'text-emerald-600' : disparity < -0.05 ? 'text-rose-600' : 'text-gray-400'}`}>
+                                    {disparity > 0 ? '+' : ''}{Math.abs(disparity).toFixed(2)} {disparity >= 0 ? 'above' : 'below'} average
                                   </span>
                                 </div>
                               )}
@@ -177,7 +188,7 @@ export function AddCourseModal() {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isOpen = activeModal === 'addCourse';
-  const semesterId = modalData?.semesterId as number | undefined;
+  const semesterId = (modalData?.semesterId as number | undefined) || (modalData?.semester as any)?.id;
 
   useEffect(() => {
     if (!isOpen) {

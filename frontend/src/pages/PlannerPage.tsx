@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { usePlanStore, useUIStore } from '../stores';
-import { Plus, MoreHorizontal, GripVertical, X, Check, Clock, BookOpen } from 'lucide-react';
+import { Plus, MoreHorizontal, GripVertical, X, Check, Clock, BookOpen, Zap } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   DndContext,
@@ -24,6 +24,8 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { Semester, PlannedCourse } from '../types';
+import { OptimizerModal } from '../components/planner/OptimizerModal';
+import { AddSemesterModal } from '../components/planner/AddSemesterModal';
 
 // ─── Status helpers ────────────────────────────────────────────────
 function getStatusIcon(status: string) {
@@ -143,6 +145,15 @@ function SortableCourseRow({ course, semesterId, onRemove, onViewDetails, onCycl
           {courseTitle && (
             <p className="text-xs text-slate-500 leading-snug mt-0.5 truncate">{courseTitle}</p>
           )}
+          {course.selected_sections && course.selected_sections.length > 0 && (
+            <div className="mt-1 flex flex-wrap gap-1">
+              {course.selected_sections.map((sec, i) => (
+                <span key={i} className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
+                  {sec.type_code || sec.section_number} {sec.section_number || sec.crn}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Remove Button */}
@@ -181,6 +192,23 @@ function CourseCardOverlay({ course }: { course: PlannedCourse }) {
     </div>
   );
 }
+// ─── Semester Optimizer Helper ───────────────────────────────────────────────
+const isSemesterOptimizable = (semester: Semester) => {
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const month = now.getMonth();
+  
+  // 0-4: Spring, 5-7: Summer, 8-11: Fall
+  let currentTermIdx = month < 5 ? 0 : month < 8 ? 1 : 2;
+  const terms = ['spring', 'summer', 'fall', 'winter'];
+  
+  const currentTermValue = currentYear * 4 + currentTermIdx;
+  const termIdx = terms.indexOf(semester.term);
+  const semValue = semester.year * 4 + termIdx;
+  
+  // Allow current and next semester
+  return semValue === currentTermValue || semValue === currentTermValue + 1;
+};
 
 // ─── Semester Column ───────────────────────────────────────────────
 interface SemesterColumnProps {
@@ -190,6 +218,7 @@ interface SemesterColumnProps {
   onViewCourseDetails: (course: PlannedCourse) => void;
   onCycleStatus: (courseId: number) => void;
   onRemoveSemester?: (semesterId: number) => void;
+  onOptimize: (semester: Semester) => void;
   index: number;
 }
 
@@ -200,6 +229,7 @@ function SemesterColumn({
   onViewCourseDetails,
   onCycleStatus,
   onRemoveSemester,
+  onOptimize,
   index,
 }: SemesterColumnProps) {
   const [showMenu, setShowMenu] = useState(false);
@@ -212,7 +242,7 @@ function SemesterColumn({
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25, delay: index * 0.04 }}
-      className={`w-60 flex-shrink-0 bg-white rounded-lg border border-slate-200 border-l-4 ${accentClass} shadow-sm flex flex-col`}
+      className={`group w-60 flex-shrink-0 bg-white rounded-lg border border-slate-200 border-l-4 ${accentClass} shadow-sm flex flex-col`}
     >
       {/* Column Header */}
       <div className="flex items-center justify-between px-3 py-2.5 border-b border-slate-100">
@@ -222,42 +252,54 @@ function SemesterColumn({
             {totalCredits} {totalCredits === 1 ? 'hour' : 'hours'}
           </span>
         </div>
-        <div className="relative">
-          <button
-            onClick={() => setShowMenu(!showMenu)}
-            className="p-1 text-slate-400 hover:text-slate-600 rounded hover:bg-slate-100 transition-colors"
-          >
-            <MoreHorizontal className="h-4 w-4" />
-          </button>
-          {showMenu && (
-            <>
-              <div className="fixed inset-0 z-40" onClick={() => setShowMenu(false)} />
-              <div className="absolute right-0 top-8 z-50 bg-white border border-slate-200 rounded-lg shadow-lg py-1 w-40">
-                <button
-                  onClick={() => {
-                    setShowMenu(false);
-                    onAddCourse(semester);
-                  }}
-                  className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
-                >
-                  Add Course
-                </button>
-                {onRemoveSemester && (
+        {/* Semester Header Actions */}
+        <div className="flex items-center gap-1 transition-opacity">
+          {isSemesterOptimizable(semester) && (
+            <button 
+              onClick={() => onOptimize(semester)}
+              className="p-1.5 text-yellow-500 hover:text-yellow-600 hover:bg-yellow-50 rounded-md transition-colors"
+              title="Magic Optimize Schedule"
+            >
+              <Zap className="h-4 w-4" />
+            </button>
+          )}
+          <div className="relative">
+            <button
+              onClick={() => setShowMenu(!showMenu)}
+              className="p-1.5 text-slate-400 hover:text-slate-600 rounded-md hover:bg-slate-100 transition-colors"
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </button>
+            {showMenu && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setShowMenu(false)} />
+                <div className="absolute right-0 top-8 z-50 bg-white border border-slate-200 rounded-lg shadow-lg py-1 w-40">
                   <button
                     onClick={() => {
                       setShowMenu(false);
-                      if (confirm(`Remove ${termLabel} ${semester.year}? All courses in it will be removed.`)) {
-                        onRemoveSemester(semester.id);
-                      }
+                      onAddCourse(semester);
                     }}
-                    className="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50"
+                    className="w-full text-left px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
                   >
-                    Remove Semester
+                    Add Course
                   </button>
-                )}
-              </div>
-            </>
-          )}
+                  {onRemoveSemester && (
+                    <button
+                      onClick={() => {
+                        setShowMenu(false);
+                        if (confirm(`Remove ${termLabel} ${semester.year}? All courses in it will be removed.`)) {
+                          onRemoveSemester(semester.id);
+                        }
+                      }}
+                      className="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50"
+                    >
+                      Remove Semester
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
@@ -284,7 +326,7 @@ function SemesterColumn({
 
       {/* Add Course Button */}
       <button
-        onClick={() => onAddCourse(semester.id)}
+        onClick={() => onAddCourse(semester)}
         className="flex items-center gap-1.5 px-3 py-2.5 text-xs text-slate-400 hover:text-illinois-orange hover:bg-orange-50/50 transition-colors border-t border-slate-100"
       >
         <Plus className="h-3.5 w-3.5" />
@@ -303,7 +345,7 @@ export default function PlannerPage() {
     removeCourse, moveCourse, updateCourseStatus, removeSemester, addSemester,
     error, clearError,
   } = usePlanStore();
-  const { openModal } = useUIStore();
+  const { openModal, activeModal, modalData, closeModal } = useUIStore();
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newPlanName, setNewPlanName] = useState('My Plan');
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -346,8 +388,12 @@ export default function PlannerPage() {
     }
   };
 
-  const handleAddCourse = (semester: Semester) => {
-    openModal('addCourse', { semesterId: semester.id, year: semester.year, term: semester.term });
+  const onAddCourse = (semester: Semester) => {
+    openModal('addCourse', { semester });
+  };
+
+  const onOptimize = (semester: Semester) => {
+    openModal('optimizer', { semester });
   };
 
   const handleViewCourseDetails = (course: PlannedCourse) => {
@@ -369,12 +415,7 @@ export default function PlannerPage() {
   };
 
   const handleAddSemester = () => {
-    if (!activePlan) return;
-    const lastSem = activePlan.semesters[activePlan.semesters.length - 1];
-    let nextYear = lastSem ? lastSem.year : new Date().getFullYear();
-    let nextTerm: 'fall' | 'spring' = lastSem?.term === 'fall' ? 'spring' : 'fall';
-    if (lastSem?.term === 'fall') nextYear++;
-    addSemester(nextYear, nextTerm);
+    openModal('addSemester');
   };
 
   // ─── DnD Handlers ─────────────────────────────────────────────
@@ -545,26 +586,15 @@ export default function PlannerPage() {
                       semester={semester}
                       index={index}
                       onRemoveCourse={handleRemoveCourse}
-                      onAddCourse={handleAddCourse}
+                      onAddCourse={onAddCourse}
                       onViewCourseDetails={handleViewCourseDetails}
                       onCycleStatus={handleCycleStatus}
                       onRemoveSemester={activePlan.semesters.length > 1 ? removeSemester : undefined}
+                      onOptimize={onOptimize}
                     />
                   ))}
 
-                {/* Add Semester Column */}
-                <motion.button
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 0.3 }}
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.99 }}
-                  onClick={handleAddSemester}
-                  className="w-60 flex-shrink-0 bg-white/60 rounded-lg border-2 border-dashed border-slate-200 hover:border-illinois-orange/40 hover:bg-orange-50/30 transition-all flex flex-col items-center justify-center gap-2 min-h-[160px] cursor-pointer"
-                >
-                  <Plus className="h-5 w-5 text-slate-400" />
-                  <span className="text-xs text-slate-400 font-medium">Add Semester</span>
-                </motion.button>
+                {/* Removed Add Semester Column */}
               </div>
             </div>
 
@@ -572,7 +602,41 @@ export default function PlannerPage() {
               {activeId && activeCourse ? <CourseCardOverlay course={activeCourse} /> : null}
             </DragOverlay>
           </DndContext>
+
+          {/* Floating Add Semester Button */}
+          <motion.button
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={handleAddSemester}
+            className="fixed bottom-8 right-8 z-40 bg-illinois-orange text-white px-5 py-3 rounded-full shadow-lg hover:shadow-xl transition-all flex items-center gap-2 font-medium"
+          >
+            <Plus className="h-5 w-5" />
+            <span>Add Semester</span>
+          </motion.button>
+          
+          <div className="mt-6 mx-4 sm:ml-6 sm:mr-60 mb-8 p-3 sm:p-4 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-[11px] sm:text-xs shadow-sm max-w-6xl">
+            <div className="flex items-start gap-2.5 sm:gap-3">
+              <BookOpen className="h-4 w-4 sm:h-5 sm:w-5 text-illinois-orange flex-shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-semibold text-slate-900 text-xs sm:text-sm">How to use your Planner</p>
+                <p className="text-slate-600 leading-relaxed">
+                  Map out your long-term academic journey by adding semesters and base courses. For your current or upcoming semesters, click the yellow <Zap className="h-3 w-3 inline text-yellow-500 mx-0.5 fill-current" /> icon to run the <strong>Schedule Optimizer</strong>—the true magic of this website. It automatically generates conflict-free schedules optimized by <strong>RateMyProfessors ratings</strong> and <strong>grade disparity data</strong>, letting you select linked discussions or labs and apply them directly to your plan!
+                </p>
+              </div>
+            </div>
+          </div>
         </main>
+      )}
+      {activeModal === 'optimizer' && modalData.semester && (
+        <OptimizerModal
+          semester={modalData.semester as any}
+          onClose={closeModal}
+        />
+      )}
+      {activeModal === 'addSemester' && (
+        <AddSemesterModal onClose={closeModal} />
       )}
     </div>
   );

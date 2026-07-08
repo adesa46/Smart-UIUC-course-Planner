@@ -17,7 +17,8 @@ except ImportError:
     AUTH_ENABLED = False
     print("Warning: bcrypt or flask-jwt-extended not installed. Auth endpoints disabled.")
 
-from database import Database
+from app.database import Database
+from app.optimizer import ScheduleOptimizer
 
 app = Flask(__name__)
 CORS(app, supports_credentials=True)
@@ -521,6 +522,26 @@ def delete_course_from_plan(plan_id, course_id):
         return jsonify({"error": "Course not found"}), 404
 
     return jsonify({"message": "Course removed"})
+
+
+# ==================== Optimizer Endpoints ====================
+
+@app.route('/api/optimize_schedule', methods=['POST'])
+def optimize_schedule():
+    data = request.get_json() or {}
+    courses = data.get('courses', [])
+    year = data.get('year', '2026')
+    term = data.get('term', 'fall')
+    criteria = data.get('criteria', 'gpa_disparity')
+    blocked_times = data.get('blocked_times', [])
+    
+    if not courses:
+        return jsonify({"error": "No courses provided"}), 400
+        
+    optimizer = ScheduleOptimizer()
+    schedules = optimizer.optimize(courses, year, term, criteria, blocked_times)
+    
+    return jsonify(schedules)
 
 
 def create_app():

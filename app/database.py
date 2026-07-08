@@ -21,6 +21,10 @@ class Database:
                 cursor.execute("ALTER TABLE course_gpa ADD COLUMN students INTEGER DEFAULT 0")
             except Exception:
                 pass # Column already exists
+            try:
+                cursor.execute("ALTER TABLE planned_courses ADD COLUMN selected_sections TEXT")
+            except Exception:
+                pass # Column already exists
 
     @contextmanager
     def _get_connection(self):
@@ -228,6 +232,7 @@ class Database:
                     status TEXT DEFAULT 'planned' CHECK(status IN ('planned', 'completed', 'in_progress')),
                     is_transfer INTEGER DEFAULT 0,
                     notes TEXT,
+                    selected_sections TEXT,
                     FOREIGN KEY (semester_id) REFERENCES plan_semesters(id) ON DELETE CASCADE,
                     FOREIGN KEY (course_id) REFERENCES courses(id)
                 )
@@ -865,6 +870,11 @@ class Database:
                         course_dict.pop("title", None)
                         course_dict.pop("description", None)
                         course_dict.pop("course_credits", None)
+                    if course_dict.get('selected_sections'):
+                        try:
+                            course_dict['selected_sections'] = json.loads(course_dict['selected_sections'])
+                        except json.JSONDecodeError:
+                            course_dict['selected_sections'] = []
                     courses.append(course_dict)
                 semester["courses"] = courses
                 semesters.append(semester)
@@ -950,13 +960,14 @@ class Database:
 
     # ==================== Planned Course Methods ====================
 
-    def add_planned_course(self, semester_id, course_id=None, custom_name=None, credit_hours=3, status="planned"):
+    def add_planned_course(self, semester_id, course_id=None, custom_name=None, credit_hours=3, status="planned", selected_sections=None):
         with self._get_connection() as conn:
             cursor = conn.cursor()
+            sections_json = json.dumps(selected_sections) if selected_sections else None
             cursor.execute("""
-                INSERT INTO planned_courses (semester_id, course_id, custom_name, credit_hours, status)
-                VALUES (?, ?, ?, ?, ?)
-            """, (semester_id, course_id, custom_name, credit_hours, status))
+                INSERT INTO planned_courses (semester_id, course_id, custom_name, credit_hours, status, selected_sections)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (semester_id, course_id, custom_name, credit_hours, status, sections_json))
             course_id_inserted = cursor.lastrowid
 
             # Return the created course with details
@@ -991,10 +1002,13 @@ class Database:
             return course_dict
 
     def update_planned_course(self, course_id, **kwargs):
-        allowed_fields = ['semester_id', 'status', 'notes', 'credit_hours']
+        allowed_fields = ['semester_id', 'status', 'notes', 'credit_hours', 'selected_sections']
         updates = {k: v for k, v in kwargs.items() if k in allowed_fields}
         if not updates:
             return None
+            
+        if 'selected_sections' in updates and isinstance(updates['selected_sections'], (list, dict)):
+            updates['selected_sections'] = json.dumps(updates['selected_sections'])
 
         with self._get_connection() as conn:
             cursor = conn.cursor()
@@ -1009,7 +1023,15 @@ class Database:
                 WHERE pc.id = ?
             """, (course_id,))
             row = cursor.fetchone()
-            return dict(row) if row else None
+            if row:
+                course_dict = dict(row)
+                if course_dict.get('selected_sections'):
+                    try:
+                        course_dict['selected_sections'] = json.loads(course_dict['selected_sections'])
+                    except json.JSONDecodeError:
+                        course_dict['selected_sections'] = []
+                return course_dict
+            return None
 
     def delete_planned_course(self, course_id):
         with self._get_connection() as conn:

@@ -4,10 +4,31 @@ import type { Plan, PlanSummary, CreatePlanData, PlannedCourse, Semester, TermTy
 // LocalStorage helpers
 const PLANS_KEY = 'uiuc_planner_plans';
 
+export const isPastSemester = (year: number, term: TermType): boolean => {
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const month = now.getMonth();
+  
+  // 0-4: Spring, 5-7: Summer, 8-11: Fall
+  let currentTermIdx = month < 5 ? 0 : month < 8 ? 1 : 2;
+  const terms: TermType[] = ['spring', 'summer', 'fall', 'winter'];
+  
+  const currentTermValue = currentYear * 4 + currentTermIdx;
+  const termIdx = terms.indexOf(term);
+  const semValue = year * 4 + (termIdx >= 0 ? termIdx : 0);
+  
+  return semValue < currentTermValue;
+};
+
 const getStoredPlans = (): Plan[] => {
   try {
     const stored = localStorage.getItem(PLANS_KEY);
-    return stored ? JSON.parse(stored) : [];
+    const plans: Plan[] = stored ? JSON.parse(stored) : [];
+    // Filter out past semesters for each plan
+    return plans.map(plan => ({
+      ...plan,
+      semesters: plan.semesters.filter(sem => !isPastSemester(sem.year, sem.term))
+    }));
   } catch {
     return [];
   }
@@ -71,6 +92,7 @@ interface PlanState {
     custom_name?: string;
     credit_hours: number;
   }) => Promise<void>;
+  updateCourse: (semesterId: number, courseId: number, updates: Partial<PlannedCourse>) => Promise<void>;
   removeCourse: (semesterId: number, courseId: number) => Promise<void>;
   moveCourse: (fromSemId: number, toSemId: number, courseId: number) => void;
   updateCourseStatus: (courseId: number, status: string) => Promise<void>;
@@ -263,6 +285,40 @@ export const usePlanStore = create<PlanState>((set, get) => ({
     }
   },
 
+  updateCourse: async (semesterId: number, courseId: number, updates: Partial<PlannedCourse>) => {
+    const { activePlan } = get();
+    if (!activePlan) return;
+
+    try {
+      const updatedPlan = {
+        ...activePlan,
+        updated_at: new Date().toISOString(),
+        semesters: activePlan.semesters.map((sem) =>
+          sem.id === semesterId
+            ? {
+                ...sem,
+                courses: sem.courses.map((c) =>
+                  c.id === courseId ? { ...c, ...updates } : c
+                ),
+              }
+            : sem
+        ),
+      };
+
+      // Save to localStorage
+      const allPlans = getStoredPlans();
+      const idx = allPlans.findIndex((p) => p.id === activePlan.id);
+      if (idx >= 0) {
+        allPlans[idx] = updatedPlan;
+        saveStoredPlans(allPlans);
+      }
+
+      set({ activePlan: updatedPlan });
+    } catch {
+      set({ error: 'Failed to update course' });
+    }
+  },
+
   moveCourse: (fromSemId: number, toSemId: number, courseId: number) => {
     const { activePlan } = get();
     if (!activePlan || fromSemId === toSemId) return;
@@ -339,10 +395,28 @@ export const usePlanStore = create<PlanState>((set, get) => ({
         courses: [],
       };
 
+      const termWeights: Record<TermType, number> = {
+        'spring': 1,
+        'summer': 2,
+        'fall': 3,
+        'winter': 4,
+      };
+
+      const newSemesters = [...activePlan.semesters, newSemester];
+      newSemesters.sort((a, b) => {
+        if (a.year !== b.year) return a.year - b.year;
+        return termWeights[a.term] - termWeights[b.term];
+      });
+
+      // Update sort_order for all semesters
+      newSemesters.forEach((sem, idx) => {
+        sem.sort_order = idx;
+      });
+
       const updatedPlan = {
         ...activePlan,
         updated_at: new Date().toISOString(),
-        semesters: [...activePlan.semesters, newSemester],
+        semesters: newSemesters,
       };
 
       // Save to localStorage

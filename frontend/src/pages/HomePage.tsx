@@ -2,23 +2,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { useAuthStore } from '../stores';
 import { useState } from 'react';
-import { GraduationCap, BarChart3, Users, Calendar, Search, ArrowRight } from 'lucide-react';
+import { GraduationCap, BarChart3, Users, Calendar, ArrowRight, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 export default function HomePage() {
   const { isAuthenticated } = useAuthStore();
   const navigate = useNavigate();
-  const [searchQuery, setSearchQuery] = useState('');
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      const match = searchQuery.match(/^([A-Za-z]+)\s*(\d+)$/);
-      if (match) {
-        navigate(`/courses/${match[1].toUpperCase()}/${match[2]}`);
-      }
-    }
-  };
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -60,26 +50,8 @@ export default function HomePage() {
             Compare professors, track GPA data, and build your perfect schedule with real data from Rate My Professor and historical grade distributions.
           </motion.p>
 
-          {/* Search Bar */}
-          <motion.form
-            variants={itemVariants}
-            onSubmit={handleSearch}
-            className="max-w-md mx-auto mb-8"
-          >
-            <div className="relative">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Search for a course (e.g., CS 128)"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-12 pr-4 py-3 rounded-full border border-gray-200 focus:outline-none focus:ring-2 focus:ring-illinois-orange focus:border-transparent shadow-sm"
-              />
-            </div>
-          </motion.form>
-
           {/* CTA Button */}
-          <motion.div variants={itemVariants}>
+          <motion.div variants={itemVariants} className="mt-8">
             <Link
               to={isAuthenticated ? '/planner' : '/login'}
               className="inline-flex items-center gap-2 bg-illinois-orange text-white px-6 py-3 rounded-full font-medium hover:bg-illinois-orange-dark transition-colors shadow-lg hover:shadow-xl"
@@ -93,7 +65,7 @@ export default function HomePage() {
 
       {/* Features Section */}
       <section className="py-16 px-4">
-        <div className="container mx-auto max-w-5xl">
+        <div className="container mx-auto max-w-6xl">
           <motion.h2
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -108,51 +80,74 @@ export default function HomePage() {
             whileInView="visible"
             viewport={{ once: true }}
             variants={containerVariants}
-            className="grid md:grid-cols-3 gap-8"
+            className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6"
           >
             {/* Feature 1: GPA Data */}
             <motion.div
               variants={itemVariants}
               whileHover={{ scale: 1.02, y: -4 }}
-              className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-shadow"
+              className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-shadow flex flex-col justify-between"
             >
-              <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
-                <BarChart3 className="h-6 w-6 text-green-600" />
+              <div>
+                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
+                  <BarChart3 className="h-6 w-6 text-green-600" />
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">GPA Data</h3>
+                <p className="text-gray-600 text-sm">
+                  Access historical GPA distributions from <a href="https://waf.cs.illinois.edu/discovery/grade_disparity_between_sections_at_uiuc/" target="_blank" rel="noopener noreferrer" className="text-illinois-orange hover:underline font-medium">Wade Fagen's dataset</a>. Compare grades across professors.
+                </p>
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">GPA Data</h3>
-              <p className="text-gray-600 text-sm">
-                Access historical GPA distributions from Wade Fagen's dataset. Compare grades across professors and make informed decisions.
-              </p>
             </motion.div>
 
             {/* Feature 2: Professor Ratings */}
             <motion.div
               variants={itemVariants}
               whileHover={{ scale: 1.02, y: -4 }}
-              className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-shadow"
+              className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-shadow flex flex-col justify-between"
             >
-              <div className="w-12 h-12 bg-illinois-blue/10 rounded-lg flex items-center justify-center mb-4">
-                <Users className="h-6 w-6 text-illinois-blue" />
+              <div>
+                <div className="w-12 h-12 bg-illinois-blue/10 rounded-lg flex items-center justify-center mb-4">
+                  <Users className="h-6 w-6 text-illinois-blue" />
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">Professor Ratings</h3>
+                <p className="text-gray-600 text-sm">
+                  See real <a href="https://www.ratemyprofessors.com" target="_blank" rel="noopener noreferrer" className="text-illinois-orange hover:underline font-medium">Rate My Professors</a> ratings, difficulty scores, and student feedback.
+                </p>
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Professor Ratings</h3>
-              <p className="text-gray-600 text-sm">
-                See Rate My Professor ratings, difficulty scores, and "would take again" percentages for every instructor.
-              </p>
             </motion.div>
 
             {/* Feature 3: Visual Planner */}
             <motion.div
               variants={itemVariants}
               whileHover={{ scale: 1.02, y: -4 }}
-              className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-shadow"
+              className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-shadow flex flex-col justify-between"
             >
-              <div className="w-12 h-12 bg-illinois-orange/10 rounded-lg flex items-center justify-center mb-4">
-                <Calendar className="h-6 w-6 text-illinois-orange" />
+              <div>
+                <div className="w-12 h-12 bg-illinois-orange/10 rounded-lg flex items-center justify-center mb-4">
+                  <Calendar className="h-6 w-6 text-illinois-orange" />
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">Visual Planner</h3>
+                <p className="text-gray-600 text-sm">
+                  Drag and drop courses to plan your semesters. Track prerequisites, credit hours, and progress toward graduation.
+                </p>
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Visual Planner</h3>
-              <p className="text-gray-600 text-sm">
-                Drag and drop courses to plan your semesters. Track prerequisites, credit hours, and progress toward graduation.
-              </p>
+            </motion.div>
+
+            {/* Feature 4: Schedule Optimizer */}
+            <motion.div
+              variants={itemVariants}
+              whileHover={{ scale: 1.02, y: -4 }}
+              className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-shadow flex flex-col justify-between"
+            >
+              <div>
+                <div className="w-12 h-12 bg-amber-100 rounded-lg flex items-center justify-center mb-4">
+                  <Zap className="h-6 w-6 text-amber-600" />
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">Schedule Optimizer</h3>
+                <p className="text-gray-600 text-sm">
+                  The magic of this website. Automatically builds optimal, conflict-free course schedules matching your blocked times.
+                </p>
+              </div>
             </motion.div>
           </motion.div>
         </div>

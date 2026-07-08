@@ -13,4 +13,4 @@ requests>=2.25.0
 
 # Web scraping
 selenium>=4.0.0
-ratemyprofessor>=1.3.0
+RateMyProfessorAPI>=1.3.6

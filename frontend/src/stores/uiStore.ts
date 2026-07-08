@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-type ModalType = 'addCourse' | 'createPlan' | 'editProfile' | 'courseDetail' | null;
+type ModalType = 'addCourse' | 'createPlan' | 'editProfile' | 'courseDetail' | 'optimizer' | 'addSemester' | null;
 
 interface UIState {
   sidebarOpen: boolean;

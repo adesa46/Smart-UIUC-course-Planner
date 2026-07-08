@@ -218,3 +218,7 @@ data/course_data/
 
 # Claude Code settings
 .claude/
+
+# Running instructions
+RUNNING_INSTRUCTIONS.txt
+
