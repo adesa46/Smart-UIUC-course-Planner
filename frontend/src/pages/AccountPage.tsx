@@ -36,10 +36,10 @@ export default function AccountPage() {
 
   return <div className="min-h-screen bg-[#f4f3ef]">
     <Header />
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
+    <main id="main-content" tabIndex={-1} className="site-container py-8 sm:py-12">
       <div className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div><p className="text-[10px] font-black uppercase tracking-[.2em] text-illinois-orange">Student workspace</p><h1 className="mt-2 text-4xl font-black tracking-[-.05em] text-slate-950">My account</h1></div>
-        {saved && <span className="flex items-center gap-2 rounded-full bg-emerald-100 px-4 py-2 text-xs font-bold text-emerald-700"><Check className="h-4 w-4" /> Profile saved</span>}
+        {saved && <span role="status" aria-live="polite" className="flex items-center gap-2 rounded-full bg-emerald-100 px-4 py-2 text-xs font-bold text-emerald-700"><Check aria-hidden="true" className="h-4 w-4" /> Profile saved</span>}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
@@ -67,11 +67,20 @@ export default function AccountPage() {
         <section className="rounded-[28px] border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
           <div className="flex items-center justify-between gap-4"><div><p className="text-[10px] font-black uppercase tracking-[.17em] text-slate-400">Academic roadmaps</p><h2 className="mt-1 text-2xl font-black tracking-tight">My plans</h2></div><Link to="/planner?new=1" className="inline-flex items-center gap-2 rounded-full bg-slate-950 px-4 py-2.5 text-xs font-black text-white transition hover:bg-illinois-orange"><Plus className="h-4 w-4" /> New plan</Link></div>
 
-          {isLoading ? <div className="mt-8 grid gap-3 sm:grid-cols-2">{[1,2,3,4].map(item => <div key={item} className="h-40 animate-pulse rounded-2xl bg-slate-100" />)}</div> : plans.length === 0 ? <div className="mt-8 rounded-3xl border border-dashed border-slate-300 bg-slate-50 p-12 text-center"><CalendarDays className="mx-auto h-9 w-9 text-slate-300" /><h3 className="mt-4 font-black">No plans yet</h3><p className="mt-1 text-sm text-slate-500">Create your first roadmap to begin.</p></div> : <div className="mt-7 grid gap-3 sm:grid-cols-2">{plans.map((plan, index) => <Link key={plan.id} to={`/planner/${plan.id}`} className="group relative overflow-hidden rounded-[22px] border border-slate-200 bg-[#fafafa] p-5 transition hover:-translate-y-1 hover:border-slate-300 hover:bg-white hover:shadow-xl hover:shadow-slate-950/8">
-            <div className={`mb-8 grid h-10 w-10 place-items-center rounded-xl ${index % 3 === 0 ? 'bg-orange-100 text-illinois-orange' : index % 3 === 1 ? 'bg-blue-100 text-illinois-blue' : 'bg-emerald-100 text-emerald-700'}`}><BookOpen className="h-4 w-4" /></div>
-            <h3 className="pr-8 text-lg font-black tracking-tight text-slate-950">{plan.name}</h3><p className="mt-1 text-xs font-medium text-slate-400">{plan.semester_count} semesters · {plan.total_credits} credit hours</p>
-            <div className="mt-5 flex items-center justify-between border-t border-slate-200 pt-3"><span className="text-[10px] font-bold text-slate-400">Created {new Date(plan.created_at).toLocaleDateString()}</span><div className="flex items-center gap-1"><button onClick={(event) => handleDeletePlan(plan.id, event)} className="rounded-lg p-2 text-slate-300 transition hover:bg-red-50 hover:text-red-500" title="Delete plan"><Trash2 className="h-4 w-4" /></button><span className="grid h-8 w-8 place-items-center rounded-lg text-slate-300 transition group-hover:bg-slate-950 group-hover:text-white"><ArrowUpRight className="h-4 w-4" /></span></div></div>
-          </Link>)}</div>}
+          {isLoading ? (
+            <div aria-label="Loading plans" className="mt-8 grid gap-3 sm:grid-cols-2">{[1,2,3,4].map(item => <div key={item} className="h-40 animate-pulse rounded-2xl bg-slate-100" />)}</div>
+          ) : plans.length === 0 ? (
+            <div className="mt-8 rounded-3xl border border-dashed border-slate-300 bg-slate-50 p-12 text-center"><CalendarDays aria-hidden="true" className="mx-auto h-9 w-9 text-slate-500" /><h3 className="mt-4 font-black">No plans yet</h3><p className="mt-1 text-sm text-slate-500">Create your first roadmap to begin.</p></div>
+          ) : (
+            <div className="mt-7 grid gap-3 sm:grid-cols-2">{plans.map((plan, index) => (
+              <article key={plan.id} className="group relative overflow-hidden rounded-[22px] border border-slate-200 bg-[#fafafa] p-5 transition hover:-translate-y-1 hover:border-slate-300 hover:bg-white hover:shadow-xl hover:shadow-slate-950/8">
+                <div aria-hidden="true" className={`mb-8 grid h-10 w-10 place-items-center rounded-xl ${index % 3 === 0 ? 'bg-orange-100 text-illinois-orange' : index % 3 === 1 ? 'bg-blue-100 text-illinois-blue' : 'bg-emerald-100 text-emerald-700'}`}><BookOpen className="h-4 w-4" /></div>
+                <h3 className="pr-8 text-lg font-black tracking-tight text-slate-950"><Link to={`/planner/${plan.id}`} className="after:absolute after:inset-0">{plan.name}</Link></h3>
+                <p className="mt-1 text-xs font-medium text-slate-500">{plan.semester_count} semesters · {plan.total_credits} credit hours</p>
+                <div className="mt-5 flex items-center justify-between border-t border-slate-200 pt-3"><span className="text-[10px] font-bold text-slate-500">Created {new Date(plan.created_at).toLocaleDateString()}</span><div className="relative z-10 flex items-center gap-1"><button onClick={(event) => handleDeletePlan(plan.id, event)} className="rounded-lg p-2 text-slate-500 transition hover:bg-red-50 hover:text-red-700" aria-label={`Delete ${plan.name}`}><Trash2 aria-hidden="true" className="h-4 w-4" /></button><span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 transition group-hover:bg-slate-950 group-hover:text-white"><ArrowUpRight className="h-4 w-4" /></span></div></div>
+              </article>
+            ))}</div>
+          )}
         </section>
       </div>
     </main>

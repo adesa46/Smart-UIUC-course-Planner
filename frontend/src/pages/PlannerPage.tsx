@@ -166,9 +166,9 @@ function SortableCourseRow({ course, semesterId, onRemove, onViewDetails, onCycl
             onRemove(semesterId, course.id);
           }}
           className="mt-0.5 rounded-lg p-1 text-slate-300 opacity-0 transition-all hover:bg-red-50 hover:text-red-500 group-hover:opacity-100"
-          title="Remove course"
+          aria-label={`Remove ${courseCode}`}
         >
-          <X className="h-3.5 w-3.5" />
+          <X aria-hidden="true" className="h-3.5 w-3.5" />
         </button>
       </div>
     </motion.div>
@@ -497,7 +497,7 @@ export default function PlannerPage() {
     return (
       <div className="min-h-screen bg-planner-bg">
         <Header />
-        <div className="flex h-[calc(100vh-72px)] items-center justify-center">
+        <div id="main-content" tabIndex={-1} className="flex h-[calc(100vh-72px)] items-center justify-center">
           <motion.div
             animate={{ rotate: 360 }}
             transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
@@ -564,7 +564,7 @@ export default function PlannerPage() {
       </AnimatePresence>
 
       {Boolean(activePlan) && activePlan ? (
-        <main className="flex h-[calc(100vh-72px)] flex-col">
+        <main id="main-content" tabIndex={-1} className="flex h-[calc(100vh-72px)] flex-col">
           {/* Plan Toolbar */}
           <div className="flex flex-col gap-4 border-b border-slate-200/80 bg-white px-5 py-5 sm:flex-row sm:items-center sm:justify-between lg:px-8">
             <div>

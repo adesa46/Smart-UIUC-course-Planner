@@ -4,8 +4,9 @@
 
 /* UIUC Colors */
 @theme {
-  --color-illinois-orange: #E84A27;
-  --color-illinois-orange-dark: #C73E1F;
+  /* Darkened slightly so white text meets WCAG AA contrast. */
+  --color-illinois-orange: #C8411F;
+  --color-illinois-orange-dark: #A93419;
   --color-illinois-blue: #13294B;
   --color-illinois-blue-light: #1E3A5F;
   --color-grainger-green: #2E7D32;
@@ -18,6 +19,8 @@
   --color-planner-bg: #F2F4F7;
   --color-planner-column: #FFFFFF;
   --color-planner-border: #E0E0E0;
+  /* Preserve muted hierarchy without dropping below readable contrast on white. */
+  --color-slate-400: #64748B;
 }
 
 /* Base styles */
@@ -30,6 +33,57 @@
 
 body {
   @apply m-0 min-w-[320px] overflow-x-hidden bg-white text-slate-950 antialiased;
+}
+
+.site-container {
+  width: calc(100vw - 2rem);
+  max-width: 80rem;
+  margin-inline: auto;
+}
+
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  transform: translateY(-160%);
+  border-radius: 0.75rem;
+  background: #ffffff;
+  color: #13294b;
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 800;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.2);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+:focus-visible {
+  outline: 3px solid #e84a27;
+  outline-offset: 3px;
+}
+
+@media (min-width: 640px) {
+  .site-container {
+    width: calc(100vw - 3rem);
+  }
+}
+
+@media (min-width: 1024px) {
+  .site-container {
+    width: calc(100vw - 5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 button, a, input, select {

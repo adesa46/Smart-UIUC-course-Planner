@@ -315,17 +315,21 @@ export function AddCourseModal() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ duration: 0.2 }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="add-course-title"
             className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[28px] border border-white/60 bg-white shadow-2xl shadow-black/30"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
-              <div><p className="text-[9px] font-black uppercase tracking-[.18em] text-illinois-orange">Course catalog</p><h2 className="mt-1 text-xl font-black tracking-tight">Add a course</h2></div>
+              <div><p className="text-[9px] font-black uppercase tracking-[.18em] text-illinois-orange">Course catalog</p><h2 id="add-course-title" className="mt-1 text-xl font-black tracking-tight">Add a course</h2></div>
               <button
                 onClick={closeModal}
+                aria-label="Close add course dialog"
                 className="p-1 text-gray-400 hover:text-gray-600 transition-colors"
               >
-                <X className="h-5 w-5" />
+                <X aria-hidden="true" className="h-5 w-5" />
               </button>
             </div>
 

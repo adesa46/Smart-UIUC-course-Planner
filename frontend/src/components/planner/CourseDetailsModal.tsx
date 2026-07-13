@@ -109,13 +109,16 @@ export function CourseDetailsModal() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ duration: 0.2 }}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="course-details-title"
             className="max-h-[88vh] w-full max-w-2xl overflow-hidden rounded-[28px] border border-white/60 bg-white shadow-2xl shadow-black/30"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b bg-illinois-blue px-6 py-5 text-white">
               <div>
-                <h2 className="text-lg font-semibold">
+                <h2 id="course-details-title" className="text-lg font-semibold">
                   {course ? `${course.subject_code} ${course.number}` : customName || 'Course Details'}
                 </h2>
                 {course && (
@@ -124,9 +127,10 @@ export function CourseDetailsModal() {
               </div>
               <button
                 onClick={closeModal}
+                aria-label="Close course details dialog"
                 className="p-1 text-white/80 hover:text-white transition-colors"
               >
-                <X className="h-5 w-5" />
+                <X aria-hidden="true" className="h-5 w-5" />
               </button>
             </div>
 

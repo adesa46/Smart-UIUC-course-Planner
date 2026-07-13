@@ -15,7 +15,7 @@ export default function CoursePage() {
 
   return <div className="min-h-screen bg-[#f7f6f3]">
     <Header />
-    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+    <main id="main-content" tabIndex={-1} className="site-container py-8">
       <Link to="/" className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-slate-900"><ArrowLeft size={16} /> Back home</Link>
       {error ? <div className="mt-10 rounded-2xl border bg-white p-10 text-center text-slate-600">{error}</div> : !course ? <div className="mt-10 h-40 animate-pulse rounded-2xl bg-slate-200" /> : <>
         <section className="mt-6 overflow-hidden rounded-3xl bg-illinois-blue text-white shadow-xl shadow-slate-900/10">

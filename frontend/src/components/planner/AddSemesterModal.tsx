@@ -38,19 +38,23 @@ export function AddSemesterModal({ onClose }: AddSemesterModalProps) {
           initial={{ opacity: 0, scale: 0.95, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 20 }}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-semester-title"
           className="bg-white rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl flex flex-col max-h-[90vh]"
         >
           {/* Header */}
           <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-            <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+            <h2 id="add-semester-title" className="text-xl font-bold text-slate-800 flex items-center gap-2">
               <Calendar className="h-5 w-5 text-illinois-orange" />
               Add Semester
             </h2>
             <button
               onClick={onClose}
+              aria-label="Close add semester dialog"
               className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors"
             >
-              <X className="h-5 w-5" />
+              <X aria-hidden="true" className="h-5 w-5" />
             </button>
           </div>
 

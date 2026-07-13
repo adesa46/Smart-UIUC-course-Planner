@@ -85,7 +85,7 @@ export function OptimizerModal({ semester, onClose }: OptimizerModalProps) {
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-100">
+      <div role="dialog" aria-modal="true" aria-labelledby="optimizer-title" className="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-100">
         
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
@@ -94,15 +94,16 @@ export function OptimizerModal({ semester, onClose }: OptimizerModalProps) {
               <Zap className="h-5 w-5 text-illinois-orange" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-slate-800">Schedule Optimizer</h2>
+              <h2 id="optimizer-title" className="text-lg font-bold text-slate-800">Schedule Optimizer</h2>
               <p className="text-xs text-slate-500">Find the best sections for {semester.term} {semester.year}</p>
             </div>
           </div>
           <button
             onClick={onClose}
+            aria-label="Close schedule optimizer"
             className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors"
           >
-            <X className="h-5 w-5" />
+            <X aria-hidden="true" className="h-5 w-5" />
           </button>
         </div>
 
