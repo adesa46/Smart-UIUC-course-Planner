@@ -101,7 +101,7 @@ export function CourseDetailsModal() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm"
           onClick={closeModal}
         >
           <motion.div
@@ -109,11 +109,11 @@ export function CourseDetailsModal() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ duration: 0.2 }}
-            className="bg-white rounded-xl w-full max-w-2xl max-h-[85vh] overflow-hidden shadow-xl"
+            className="max-h-[88vh] w-full max-w-2xl overflow-hidden rounded-[28px] border border-white/60 bg-white shadow-2xl shadow-black/30"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-center justify-between p-4 border-b bg-illinois-blue text-white">
+            <div className="flex items-center justify-between border-b bg-illinois-blue px-6 py-5 text-white">
               <div>
                 <h2 className="text-lg font-semibold">
                   {course ? `${course.subject_code} ${course.number}` : customName || 'Course Details'}

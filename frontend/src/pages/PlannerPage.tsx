@@ -66,10 +66,10 @@ function getColumnAccent(semester: Semester) {
   const allCompleted = semester.courses.length > 0 && semester.courses.every(c => c.status === 'completed');
   const hasInProgress = semester.courses.some(c => c.status === 'in_progress');
 
-  if (allCompleted) return 'border-l-emerald-500';
-  if (hasInProgress) return 'border-l-amber-400';
-  if (hasCompleted) return 'border-l-emerald-400';
-  return 'border-l-slate-300';
+  if (allCompleted) return 'border-t-emerald-500';
+  if (hasInProgress) return 'border-t-amber-400';
+  if (hasCompleted) return 'border-t-emerald-400';
+  return 'border-t-slate-300';
 }
 
 // ─── Sortable Course Row ───────────────────────────────────────────
@@ -111,17 +111,17 @@ function SortableCourseRow({ course, semesterId, onRemove, onViewDetails, onCycl
       animate={{ opacity: isDragging ? 0.4 : 1, y: 0 }}
       exit={{ opacity: 0, x: -20, height: 0 }}
       transition={{ duration: 0.15 }}
-      className={`group border-b border-slate-100 last:border-b-0 ${isDragging ? 'z-50' : ''}`}
+      className={`group mx-3 mb-2 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_8px_rgba(15,23,42,.04)] transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md ${isDragging ? 'z-50' : ''}`}
     >
       <div
-        className="flex items-start gap-2 px-3 py-2.5 hover:bg-slate-50/80 transition-colors cursor-pointer"
+        className="flex cursor-pointer items-start gap-2.5 px-3 py-3.5 transition-colors hover:bg-slate-50/70"
         onClick={() => onViewDetails(course)}
       >
         {/* Drag Handle */}
         <div
           {...attributes}
           {...listeners}
-          className="mt-0.5 cursor-grab active:cursor-grabbing touch-none opacity-0 group-hover:opacity-100 transition-opacity"
+          className="mt-0.5 cursor-grab touch-none opacity-40 transition-opacity group-hover:opacity-100 active:cursor-grabbing"
           onClick={(e) => e.stopPropagation()}
         >
           <GripVertical className="h-3.5 w-3.5 text-slate-300" />
@@ -133,7 +133,7 @@ function SortableCourseRow({ course, semesterId, onRemove, onViewDetails, onCycl
             e.stopPropagation();
             onCycleStatus(course.id);
           }}
-          className={`mt-0.5 flex items-center justify-center w-5 h-5 rounded-full border ${getStatusStyle(course.status)} transition-colors hover:ring-2 hover:ring-offset-1 hover:ring-slate-200`}
+          className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border ${getStatusStyle(course.status)} transition-colors hover:ring-2 hover:ring-slate-200`}
           title={`Status: ${getStatusLabel(course.status)}. Click to change.`}
         >
           {getStatusIcon(course.status)}
@@ -142,11 +142,11 @@ function SortableCourseRow({ course, semesterId, onRemove, onViewDetails, onCycl
         {/* Course Info */}
         <div className="flex-1 min-w-0">
           <div className="flex items-baseline gap-2">
-            <span className="font-semibold text-sm text-slate-900 tracking-tight">{courseCode}</span>
-            <span className="text-xs text-slate-400 tabular-nums">{creditLabel}</span>
+            <span className="text-sm font-extrabold tracking-tight text-slate-950">{courseCode}</span>
+            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold tabular-nums text-slate-400">{creditLabel}</span>
           </div>
           {courseTitle && (
-            <p className="text-xs text-slate-500 leading-snug mt-0.5 truncate">{courseTitle}</p>
+            <p className="mt-1 truncate text-[11px] leading-snug text-slate-500">{courseTitle}</p>
           )}
           {course.selected_sections && course.selected_sections.length > 0 && (
             <div className="mt-1 flex flex-wrap gap-1">
@@ -165,7 +165,7 @@ function SortableCourseRow({ course, semesterId, onRemove, onViewDetails, onCycl
             e.stopPropagation();
             onRemove(semesterId, course.id);
           }}
-          className="mt-0.5 opacity-0 group-hover:opacity-100 p-0.5 text-slate-300 hover:text-red-500 transition-all"
+          className="mt-0.5 rounded-lg p-1 text-slate-300 opacity-0 transition-all hover:bg-red-50 hover:text-red-500 group-hover:opacity-100"
           title="Remove course"
         >
           <X className="h-3.5 w-3.5" />
@@ -182,7 +182,7 @@ function CourseCardOverlay({ course }: { course: PlannedCourse }) {
     : 'Custom Course');
 
   return (
-    <div className="bg-white rounded-lg border border-illinois-orange/40 shadow-xl px-4 py-3 w-56">
+    <div className="w-64 rounded-2xl border border-illinois-orange/40 bg-white px-4 py-3 shadow-2xl shadow-slate-950/20">
       <div className="flex items-center gap-2">
         <div className={`flex items-center justify-center w-5 h-5 rounded-full border ${getStatusStyle(course.status)}`}>
           {getStatusIcon(course.status)}
@@ -247,13 +247,13 @@ function SemesterColumn({
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25, delay: index * 0.04 }}
-      className={`group w-[min(20rem,calc(100vw-2rem))] sm:w-64 flex-shrink-0 bg-white rounded-xl border border-l-4 ${isOver ? 'border-illinois-orange ring-4 ring-orange-100' : 'border-slate-200'} ${accentClass} shadow-sm flex flex-col transition-all`}
+      className={`group flex w-[min(21rem,calc(100vw-2rem))] flex-shrink-0 flex-col overflow-visible rounded-[24px] border border-t-4 bg-slate-100/90 shadow-[0_12px_35px_-18px_rgba(15,23,42,.35)] backdrop-blur ${isOver ? 'border-illinois-orange ring-4 ring-orange-100' : 'border-x-slate-200 border-b-slate-200'} ${accentClass} transition-all sm:w-[292px]`}
     >
       {/* Column Header */}
-      <div className="flex items-center justify-between px-3 py-2.5 border-b border-slate-100">
-        <div className="flex items-baseline gap-2">
-          <h3 className="font-semibold text-sm text-slate-800">{termLabel} {semester.year}</h3>
-          <span className="text-xs text-slate-400 tabular-nums">
+      <div className="flex items-center justify-between px-4 pb-3 pt-4">
+        <div>
+          <h3 className="text-sm font-extrabold tracking-tight text-slate-900">{termLabel} {semester.year}</h3>
+          <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-[.1em] tabular-nums text-slate-400">
             {totalCredits} {totalCredits === 1 ? 'hour' : 'hours'}
           </span>
         </div>
@@ -262,7 +262,7 @@ function SemesterColumn({
           {isSemesterOptimizable(semester) && (
             <button 
               onClick={() => onOptimize(semester)}
-              className="p-1.5 text-yellow-500 hover:text-yellow-600 hover:bg-yellow-50 rounded-md transition-colors"
+              className="grid h-8 w-8 place-items-center rounded-xl bg-amber-100 text-amber-600 transition hover:scale-105 hover:bg-amber-200"
               title="Magic Optimize Schedule"
             >
               <Zap className="h-4 w-4" />
@@ -271,7 +271,7 @@ function SemesterColumn({
           <div className="relative">
             <button
               onClick={() => setShowMenu(!showMenu)}
-              className="p-1.5 text-slate-400 hover:text-slate-600 rounded-md hover:bg-slate-100 transition-colors"
+              className="grid h-8 w-8 place-items-center rounded-xl text-slate-400 transition-colors hover:bg-white hover:text-slate-700"
             >
               <MoreHorizontal className="h-4 w-4" />
             </button>
@@ -313,7 +313,7 @@ function SemesterColumn({
         items={semester.courses.map((c) => `course-${c.id}`)}
         strategy={verticalListSortingStrategy}
       >
-        <div className="flex-1" data-semester-id={semester.id}>
+        <div className="min-h-24 flex-1 py-1" data-semester-id={semester.id}>
           <AnimatePresence mode="popLayout">
             {semester.courses.map((course) => (
               <SortableCourseRow
@@ -332,7 +332,7 @@ function SemesterColumn({
       {/* Add Course Button */}
       <button
         onClick={() => onAddCourse(semester)}
-        className="flex items-center gap-1.5 px-3 py-2.5 text-xs text-slate-400 hover:text-illinois-orange hover:bg-orange-50/50 transition-colors border-t border-slate-100"
+        className="mx-3 mb-3 mt-1 flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 bg-white/50 px-3 py-2.5 text-[11px] font-bold text-slate-400 transition hover:border-illinois-orange/50 hover:bg-orange-50 hover:text-illinois-orange"
       >
         <Plus className="h-3.5 w-3.5" />
         <span>Add Course</span>
@@ -487,6 +487,9 @@ export default function PlannerPage() {
   const totalCredits = activePlan
     ? activePlan.semesters.reduce((sum, s) => sum + s.courses.reduce((cs, c) => cs + c.credit_hours, 0), 0)
     : 0;
+  const completedCredits = activePlan
+    ? activePlan.semesters.reduce((sum, semester) => sum + semester.courses.filter((course) => course.status === 'completed').reduce((credits, course) => credits + course.credit_hours, 0), 0)
+    : 0;
   const shouldShowCreateModal = showCreateModal || searchParams.get('new') === '1' || (!planId && plans.length === 0 && !isLoading);
 
   // ─── Loading State ────────────────────────────────────────────
@@ -494,7 +497,7 @@ export default function PlannerPage() {
     return (
       <div className="min-h-screen bg-planner-bg">
         <Header />
-        <div className="flex items-center justify-center h-[calc(100vh-64px)]">
+        <div className="flex h-[calc(100vh-72px)] items-center justify-center">
           <motion.div
             animate={{ rotate: 360 }}
             transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
@@ -517,16 +520,17 @@ export default function PlannerPage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/40 flex items-center justify-center z-50"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="bg-white rounded-xl p-6 w-full max-w-md mx-4 shadow-xl"
+              className="w-full max-w-md rounded-[28px] border border-white/60 bg-white p-7 shadow-2xl shadow-slate-950/25"
             >
-              <h2 className="text-xl font-semibold mb-1">Create Your Course Plan</h2>
-              <p className="text-sm text-slate-500 mb-5">Give your plan a name to get started.</p>
+              <p className="mb-2 text-[10px] font-black uppercase tracking-[.18em] text-illinois-orange">New workspace</p>
+              <h2 className="mb-1 text-2xl font-black tracking-tight">Create your course plan</h2>
+              <p className="mb-6 text-sm text-slate-500">Give your roadmap a name. You can change it later.</p>
               <input
                 type="text"
                 value={newPlanName}
@@ -535,7 +539,7 @@ export default function PlannerPage() {
                   if (error) clearError();
                 }}
                 placeholder="Plan name"
-                className={`w-full px-4 py-2.5 border rounded-lg mb-2 text-sm focus:outline-none focus:ring-2 focus:ring-illinois-orange ${error ? 'border-red-400' : 'border-slate-300'}`}
+                className={`mb-2 w-full rounded-2xl border bg-slate-50 px-4 py-3.5 text-sm font-semibold outline-none focus:bg-white focus:ring-4 focus:ring-orange-100 ${error ? 'border-red-400' : 'border-slate-200 focus:border-illinois-orange'}`}
                 autoFocus
                 onKeyDown={(e) => e.key === 'Enter' && handleCreatePlan()}
               />
@@ -549,7 +553,7 @@ export default function PlannerPage() {
                 </button>
                 <button
                   onClick={handleCreatePlan}
-                  className="px-5 py-2 text-sm bg-illinois-orange text-white rounded-lg hover:bg-illinois-orange-dark transition-colors font-medium"
+                  className="rounded-xl bg-illinois-orange px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-orange-500/20 transition hover:-translate-y-0.5 hover:bg-illinois-orange-dark"
                 >
                   Create Plan
                 </button>
@@ -560,30 +564,20 @@ export default function PlannerPage() {
       </AnimatePresence>
 
       {Boolean(activePlan) && activePlan ? (
-        <main className="h-[calc(100vh-64px)] flex flex-col">
+        <main className="flex h-[calc(100vh-72px)] flex-col">
           {/* Plan Toolbar */}
-          <div className="flex items-center justify-between px-5 py-3 bg-white border-b border-slate-200">
-            <div className="flex items-baseline gap-3">
-              <h1 className="text-base font-semibold text-slate-900">{activePlan.name}</h1>
-              <span className="text-xs text-slate-400">
-                {activePlan.semesters.length} semesters · {totalCredits} total hours
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="flex items-center gap-3 text-xs text-slate-400 mr-4">
-                <span className="flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
-                  Completed
-                </span>
-                <span className="flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block" />
-                  In Progress
-                </span>
-                <span className="flex items-center gap-1">
-                  <span className="w-2.5 h-2.5 rounded-full bg-slate-300 inline-block" />
-                  Planned
-                </span>
+          <div className="flex flex-col gap-4 border-b border-slate-200/80 bg-white px-5 py-5 sm:flex-row sm:items-center sm:justify-between lg:px-8">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-[.18em] text-illinois-orange">Academic roadmap</p>
+              <div className="mt-1 flex flex-wrap items-baseline gap-3">
+                <h1 className="text-2xl font-black tracking-[-.035em] text-slate-950">{activePlan.name}</h1>
+                <span className="text-xs font-medium text-slate-400">{activePlan.semesters.length} semesters</span>
               </div>
+            </div>
+            <div className="flex items-center gap-2 overflow-x-auto">
+              <div className="rounded-2xl bg-slate-100 px-4 py-2"><p className="text-[9px] font-black uppercase tracking-wider text-slate-400">Mapped</p><p className="text-sm font-black text-slate-800">{totalCredits} hrs</p></div>
+              <div className="rounded-2xl bg-emerald-50 px-4 py-2"><p className="text-[9px] font-black uppercase tracking-wider text-emerald-500">Completed</p><p className="text-sm font-black text-emerald-800">{completedCredits} hrs</p></div>
+              <div className="hidden items-center gap-3 rounded-2xl border border-slate-200 px-4 py-3 text-[10px] font-bold text-slate-400 lg:flex"><span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-emerald-500" /> Done</span><span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-amber-400" /> Active</span><span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-slate-300" /> Planned</span></div>
             </div>
           </div>
 
@@ -595,9 +589,10 @@ export default function PlannerPage() {
             onDragOver={handleDragOver}
             onDragEnd={handleDragEnd}
           >
-            <div className="flex-1 overflow-x-auto planner-scroll">
-              <div className="flex gap-3 p-4 min-w-max items-start">
+            <div className="planner-canvas planner-scroll flex-1 overflow-x-auto">
+              <div className="flex min-w-max items-start gap-4 p-5 pb-28 lg:p-8 lg:pb-28">
                 {activePlan.semesters
+                  .slice()
                   .sort((a, b) => a.sort_order - b.sort_order)
                   .map((semester, index) => (
                     <SemesterColumn
@@ -629,23 +624,12 @@ export default function PlannerPage() {
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={handleAddSemester}
-            className="fixed bottom-8 right-8 z-40 bg-illinois-orange text-white px-5 py-3 rounded-full shadow-lg hover:shadow-xl transition-all flex items-center gap-2 font-medium"
+            className="fixed bottom-6 right-5 z-40 flex items-center gap-2 rounded-full bg-slate-950 px-5 py-3.5 text-sm font-extrabold text-white shadow-2xl shadow-slate-950/25 transition-all hover:bg-illinois-orange sm:bottom-8 sm:right-8"
           >
             <Plus className="h-5 w-5" />
             <span>Add Semester</span>
           </motion.button>
           
-          <div className="mt-6 mx-4 sm:ml-6 sm:mr-60 mb-8 p-3 sm:p-4 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-[11px] sm:text-xs shadow-sm max-w-6xl">
-            <div className="flex items-start gap-2.5 sm:gap-3">
-              <BookOpen className="h-4 w-4 sm:h-5 sm:w-5 text-illinois-orange flex-shrink-0 mt-0.5" />
-              <div className="space-y-1">
-                <p className="font-semibold text-slate-900 text-xs sm:text-sm">How to use your Planner</p>
-                <p className="text-slate-600 leading-relaxed">
-                  Map out your long-term academic journey by adding semesters and base courses. For your current or upcoming semesters, click the yellow <Zap className="h-3 w-3 inline text-yellow-500 mx-0.5 fill-current" /> icon to run the <strong>Schedule Optimizer</strong>—the true magic of this website. It automatically generates conflict-free schedules optimized by <strong>RateMyProfessors ratings</strong> and <strong>grade disparity data</strong>, letting you select linked discussions or labs and apply them directly to your plan!
-                </p>
-              </div>
-            </div>
-          </div>
         </main>
       ) : null}
       {activeModal === 'optimizer' && Boolean(modalData.semester) && (

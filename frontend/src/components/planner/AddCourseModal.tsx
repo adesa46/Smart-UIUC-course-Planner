@@ -34,7 +34,7 @@ function CourseSearchResultItem({
   };
 
   return (
-    <div className="border border-gray-200 rounded-lg overflow-hidden bg-white shadow-sm transition-all hover:border-illinois-orange/30">
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:border-illinois-orange/30 hover:shadow-md">
       <div 
         className="p-3 flex justify-between items-start cursor-pointer"
         onClick={toggleExpanded}
@@ -307,7 +307,7 @@ export function AddCourseModal() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm"
           onClick={closeModal}
         >
           <motion.div
@@ -315,12 +315,12 @@ export function AddCourseModal() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ duration: 0.2 }}
-            className="bg-white rounded-xl w-full max-w-2xl max-h-[90vh] overflow-hidden shadow-xl flex flex-col"
+            className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[28px] border border-white/60 bg-white shadow-2xl shadow-black/30"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-center justify-between p-4 border-b">
-              <h2 className="text-lg font-semibold">Add Course</h2>
+            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
+              <div><p className="text-[9px] font-black uppercase tracking-[.18em] text-illinois-orange">Course catalog</p><h2 className="mt-1 text-xl font-black tracking-tight">Add a course</h2></div>
               <button
                 onClick={closeModal}
                 className="p-1 text-gray-400 hover:text-gray-600 transition-colors"
@@ -341,7 +341,7 @@ export function AddCourseModal() {
                       placeholder="Search courses (e.g., CS 128, Machine Learning)"
                       value={searchQuery}
                       onChange={(e) => handleSearch(e.target.value)}
-                      className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-illinois-orange"
+                      className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-3.5 pl-10 pr-4 text-sm font-medium outline-none transition focus:border-illinois-orange focus:bg-white focus:ring-4 focus:ring-orange-100"
                       autoFocus
                     />
                   </div>

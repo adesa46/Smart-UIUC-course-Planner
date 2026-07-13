@@ -1,5 +1,4 @@
-/* Custom font - must be before tailwindcss import */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
 
 @import "tailwindcss";
 
@@ -16,18 +15,42 @@
   --color-grainger-red: #C62828;
   --color-grainger-red-light: #FFEBEE;
   --color-grainger-gray: #757575;
-  --color-planner-bg: #F5F5F5;
+  --color-planner-bg: #F2F4F7;
   --color-planner-column: #FFFFFF;
   --color-planner-border: #E0E0E0;
 }
 
 /* Base styles */
 :root {
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: 'Manrope', system-ui, sans-serif;
+  color: #0f172a;
+  background: #f4f3ef;
+  font-synthesis: none;
 }
 
 body {
-  @apply bg-white text-gray-900 antialiased;
+  @apply m-0 min-w-[320px] overflow-x-hidden bg-white text-slate-950 antialiased;
+}
+
+button, a, input, select {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: #E84A27;
+  color: white;
+}
+
+.hero-grid {
+  background-image: linear-gradient(rgba(255,255,255,.055) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.055) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: linear-gradient(to bottom, black, transparent 88%);
+}
+
+.planner-canvas {
+  background-color: #f2f4f7;
+  background-image: radial-gradient(#cbd5e1 0.8px, transparent 0.8px);
+  background-size: 18px 18px;
 }
 
 /* Custom scrollbar for planner */
@@ -36,12 +59,12 @@ body {
 }
 
 .planner-scroll::-webkit-scrollbar-track {
-  background: #f1f1f1;
+  background: transparent;
   border-radius: 4px;
 }
 
 .planner-scroll::-webkit-scrollbar-thumb {
-  background: #c4c4c4;
+  background: #cbd5e1;
   border-radius: 4px;
 }
 
