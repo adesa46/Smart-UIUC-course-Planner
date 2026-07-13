@@ -1,22 +1,17 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useEffect } from 'react';
-import { GoogleOAuthProvider } from '@react-oauth/google';
+import { lazy, Suspense, useEffect } from 'react';
 import { useAuthStore } from './stores';
 
 // Pages
-import HomePage from './pages/HomePage';
-import LoginPage from './pages/LoginPage';
-import AccountPage from './pages/AccountPage';
-import PlannerPage from './pages/PlannerPage';
+const HomePage = lazy(() => import('./pages/HomePage'));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const AccountPage = lazy(() => import('./pages/AccountPage'));
+const PlannerPage = lazy(() => import('./pages/PlannerPage'));
+const CoursePage = lazy(() => import('./pages/CoursePage'));
 
 // Components
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
-import { AddCourseModal } from './components/planner/AddCourseModal';
-import { CourseDetailsModal } from './components/planner/CourseDetailsModal';
-
-// Get Google Client ID from environment or use placeholder
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || 'YOUR_GOOGLE_CLIENT_ID';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -37,6 +32,7 @@ function AppContent() {
   }, [token, loadUser]);
 
   return (
+    <Suspense fallback={<div className="grid min-h-screen place-items-center bg-slate-50"><div className="h-8 w-8 animate-spin rounded-full border-2 border-illinois-orange border-t-transparent" /></div>}>
     <Routes>
       {/* Public routes */}
       <Route path="/" element={<HomePage />} />
@@ -49,26 +45,22 @@ function AppContent() {
         <Route path="/planner/:planId" element={<PlannerPage />} />
       </Route>
 
-      {/* Course page route (for Gemini's implementation) */}
-      <Route path="/courses/:subject/:number" element={<div>Course Page (Coming Soon)</div>} />
+      <Route path="/courses/:subject/:number" element={<CoursePage />} />
 
       {/* 404 */}
       <Route path="*" element={<div className="flex items-center justify-center h-screen">Page Not Found</div>} />
     </Routes>
+    </Suspense>
   );
 }
 
 function App() {
   return (
-    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
-      <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={queryClient}>
         <BrowserRouter>
           <AppContent />
-          <AddCourseModal />
-          <CourseDetailsModal />
         </BrowserRouter>
-      </QueryClientProvider>
-    </GoogleOAuthProvider>
+    </QueryClientProvider>
   );
 }
 

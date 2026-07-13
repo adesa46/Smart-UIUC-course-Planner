@@ -228,11 +228,12 @@ class ScheduleOptimizer:
         scored_schedules = []
         for sched in valid_schedules:
             gpa_score, rmp_score = self._score_schedule(sched, criteria, course_details)
+            sort_key = (rmp_score, gpa_score) if criteria == 'rmp_rating' else (gpa_score, rmp_score)
             scored_schedules.append({
                 'score': round(gpa_score, 2),  # Keep 'score' for backward compatibility
                 'gpa_score': round(gpa_score, 2),
                 'rmp_score': round(rmp_score, 2),
-                'sort_key': (gpa_score, rmp_score),
+                'sort_key': sort_key,
                 'sections': sched
             })
             

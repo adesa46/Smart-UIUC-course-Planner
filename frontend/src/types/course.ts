@@ -17,6 +17,7 @@ export interface GPARecord {
 export interface CourseWithGPA extends Course {
   avg_gpa: number | null;
   gpa_records: GPARecord[];
+  sections: Section[];
 }
 
 export interface Professor {
@@ -41,6 +42,7 @@ export interface Section {
   year: string;
   term: string;
   enrollment_status: string | null;
+  type_code?: string | null;
   meetings: Meeting[];
 }
 
@@ -57,6 +59,7 @@ export interface Instructor {
 export interface Meeting {
   id: number;
   type: string;
+  type_code?: string | null;
   start_time: string | null;
   end_time: string | null;
   days_of_week: string | null;

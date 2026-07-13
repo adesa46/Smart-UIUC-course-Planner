@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { X, Clock, Settings, Zap, ArrowRight, BookOpen, Trash2, Star } from 'lucide-react';
+import { useState } from 'react';
+import { X, Clock, Zap, ArrowRight, BookOpen, Trash2, Star, BarChart3 } from 'lucide-react';
 import type { Semester, PlannedCourse } from '../../types';
 import { optimizeSchedule } from '../../api/optimizer';
 import type { OptimizeRequest, OptimizedSchedule } from '../../api/optimizer';
@@ -22,6 +22,7 @@ export function OptimizerModal({ semester, onClose }: OptimizerModalProps) {
   );
   
   const [timeBlocks, setTimeBlocks] = useState<TimeBlock[]>([]);
+  const [criteria, setCriteria] = useState<OptimizeRequest['criteria']>('gpa_disparity');
   
   const [isOptimizing, setIsOptimizing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,14 +70,14 @@ export function OptimizerModal({ semester, onClose }: OptimizerModalProps) {
         })),
         year: semester.year.toString(),
         term: semester.term,
-        criteria: 'gpa_disparity',
+        criteria,
         blocked_times: timeBlocks
       };
 
       const result = await optimizeSchedule(request);
       setSchedules(result);
-    } catch (err: any) {
-      setError(err.message || 'Failed to optimize schedule');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to optimize schedule');
     } finally {
       setIsOptimizing(false);
     }
@@ -105,9 +106,9 @@ export function OptimizerModal({ semester, onClose }: OptimizerModalProps) {
           </button>
         </div>
 
-        <div className="flex flex-1 overflow-hidden">
+        <div className="flex flex-1 flex-col overflow-hidden md:flex-row">
           {/* Configuration Panel */}
-          <div className="w-1/3 border-r border-slate-100 flex flex-col bg-slate-50/30 overflow-y-auto">
+          <div className="w-full border-b border-slate-100 flex flex-col bg-slate-50/30 overflow-y-auto md:w-1/3 md:border-b-0 md:border-r">
             <div className="p-5 space-y-6">
               
               {/* Course Selection */}
@@ -133,6 +134,14 @@ export function OptimizerModal({ semester, onClose }: OptimizerModalProps) {
                   {semester.courses.filter(c => c.course).length === 0 && (
                     <p className="text-sm text-slate-500 italic p-2">No standard courses in this semester to optimize.</p>
                   )}
+                </div>
+              </div>
+
+              <div>
+                <h3 className="mb-3 text-sm font-semibold text-slate-700">Rank schedules by</h3>
+                <div className="grid grid-cols-2 gap-2">
+                  <button onClick={() => setCriteria('gpa_disparity')} className={`rounded-xl border p-3 text-left text-xs font-medium transition ${criteria === 'gpa_disparity' ? 'border-illinois-orange bg-orange-50 text-illinois-orange' : 'border-slate-200 bg-white text-slate-600'}`}><BarChart3 className="mb-1 h-4 w-4" />Grade history</button>
+                  <button onClick={() => setCriteria('rmp_rating')} className={`rounded-xl border p-3 text-left text-xs font-medium transition ${criteria === 'rmp_rating' ? 'border-illinois-orange bg-orange-50 text-illinois-orange' : 'border-slate-200 bg-white text-slate-600'}`}><Star className="mb-1 h-4 w-4" />RMP rating</button>
                 </div>
               </div>
 
@@ -226,7 +235,7 @@ export function OptimizerModal({ semester, onClose }: OptimizerModalProps) {
           </div>
 
           {/* Results Panel */}
-          <div className="w-2/3 bg-slate-50 p-6 overflow-y-auto">
+          <div className="w-full min-h-72 bg-slate-50 p-4 overflow-y-auto md:w-2/3 md:p-6">
             {error && (
               <div className="p-4 bg-red-50 text-red-600 rounded-xl border border-red-100 text-sm mb-6">
                 {error}

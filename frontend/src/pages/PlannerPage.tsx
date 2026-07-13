@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { usePlanStore, useUIStore } from '../stores';
 import { Plus, MoreHorizontal, GripVertical, X, Check, Clock, BookOpen, Zap } from 'lucide-react';
@@ -12,6 +12,7 @@ import {
   PointerSensor,
   useSensor,
   useSensors,
+  useDroppable,
   type DragStartEvent,
   type DragEndEvent,
   type DragOverEvent,
@@ -26,6 +27,8 @@ import { CSS } from '@dnd-kit/utilities';
 import type { Semester, PlannedCourse } from '../types';
 import { OptimizerModal } from '../components/planner/OptimizerModal';
 import { AddSemesterModal } from '../components/planner/AddSemesterModal';
+import { AddCourseModal } from '../components/planner/AddCourseModal';
+import { CourseDetailsModal } from '../components/planner/CourseDetailsModal';
 
 // ─── Status helpers ────────────────────────────────────────────────
 function getStatusIcon(status: string) {
@@ -199,7 +202,7 @@ const isSemesterOptimizable = (semester: Semester) => {
   const month = now.getMonth();
   
   // 0-4: Spring, 5-7: Summer, 8-11: Fall
-  let currentTermIdx = month < 5 ? 0 : month < 8 ? 1 : 2;
+  const currentTermIdx = month < 5 ? 0 : month < 8 ? 1 : 2;
   const terms = ['spring', 'summer', 'fall', 'winter'];
   
   const currentTermValue = currentYear * 4 + currentTermIdx;
@@ -232,6 +235,7 @@ function SemesterColumn({
   onOptimize,
   index,
 }: SemesterColumnProps) {
+  const { setNodeRef, isOver } = useDroppable({ id: `semester-${semester.id}` });
   const [showMenu, setShowMenu] = useState(false);
   const totalCredits = semester.courses.reduce((sum, c) => sum + c.credit_hours, 0);
   const termLabel = semester.term.charAt(0).toUpperCase() + semester.term.slice(1);
@@ -239,10 +243,11 @@ function SemesterColumn({
 
   return (
     <motion.div
+      ref={setNodeRef}
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25, delay: index * 0.04 }}
-      className={`group w-60 flex-shrink-0 bg-white rounded-lg border border-slate-200 border-l-4 ${accentClass} shadow-sm flex flex-col`}
+      className={`group w-[min(20rem,calc(100vw-2rem))] sm:w-64 flex-shrink-0 bg-white rounded-xl border border-l-4 ${isOver ? 'border-illinois-orange ring-4 ring-orange-100' : 'border-slate-200'} ${accentClass} shadow-sm flex flex-col transition-all`}
     >
       {/* Column Header */}
       <div className="flex items-center justify-between px-3 py-2.5 border-b border-slate-100">
@@ -339,10 +344,11 @@ function SemesterColumn({
 // ─── Main Planner Page ─────────────────────────────────────────────
 export default function PlannerPage() {
   const { planId } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const {
     activePlan, plans, loadPlan, loadPlans, createPlan, isLoading,
-    removeCourse, moveCourse, updateCourseStatus, removeSemester, addSemester,
+    removeCourse, moveCourse, updateCourseStatus, removeSemester,
     error, clearError,
   } = usePlanStore();
   const { openModal, activeModal, modalData, closeModal } = useUIStore();
@@ -365,12 +371,10 @@ export default function PlannerPage() {
   }, [planId, loadPlan, loadPlans]);
 
   useEffect(() => {
-    if (!planId && plans.length > 0 && !isLoading) {
+    if (!planId && searchParams.get('new') !== '1' && plans.length > 0 && !isLoading) {
       navigate(`/planner/${plans[0].id}`, { replace: true });
-    } else if (!planId && plans.length === 0 && !isLoading) {
-      setShowCreateModal(true);
     }
-  }, [planId, plans, isLoading, navigate]);
+  }, [planId, plans, isLoading, navigate, searchParams]);
 
   const handleCreatePlan = async () => {
     try {
@@ -441,6 +445,13 @@ export default function PlannerPage() {
     const activeResult = findCourseAndSemester(active.id as string);
     if (!activeResult) return;
     const overIdStr = over.id as string;
+    if (overIdStr.startsWith('semester-')) {
+      const targetId = parseInt(overIdStr.replace('semester-', ''));
+      if (targetId !== activeResult.semester.id) {
+        void moveCourse(activeResult.semester.id, targetId, activeResult.course.id);
+      }
+      return;
+    }
     if (overIdStr.startsWith('course-')) {
       const overResult = findCourseAndSemester(overIdStr);
       if (overResult && overResult.semester.id !== activeResult.semester.id) {
@@ -458,6 +469,13 @@ export default function PlannerPage() {
     const activeResult = findCourseAndSemester(active.id as string);
     if (!activeResult) return;
     const overIdStr = over.id as string;
+    if (overIdStr.startsWith('semester-')) {
+      const targetId = parseInt(overIdStr.replace('semester-', ''));
+      if (targetId !== activeResult.semester.id) {
+        void moveCourse(activeResult.semester.id, targetId, activeResult.course.id);
+      }
+      return;
+    }
     if (overIdStr.startsWith('course-')) {
       const overResult = findCourseAndSemester(overIdStr);
       if (overResult && overResult.semester.id !== activeResult.semester.id) {
@@ -469,6 +487,7 @@ export default function PlannerPage() {
   const totalCredits = activePlan
     ? activePlan.semesters.reduce((sum, s) => sum + s.courses.reduce((cs, c) => cs + c.credit_hours, 0), 0)
     : 0;
+  const shouldShowCreateModal = showCreateModal || searchParams.get('new') === '1' || (!planId && plans.length === 0 && !isLoading);
 
   // ─── Loading State ────────────────────────────────────────────
   if (isLoading) {
@@ -493,7 +512,7 @@ export default function PlannerPage() {
 
       {/* Create Plan Modal */}
       <AnimatePresence>
-        {showCreateModal && (
+        {shouldShowCreateModal && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -540,7 +559,7 @@ export default function PlannerPage() {
         )}
       </AnimatePresence>
 
-      {activePlan && (
+      {Boolean(activePlan) && activePlan ? (
         <main className="h-[calc(100vh-64px)] flex flex-col">
           {/* Plan Toolbar */}
           <div className="flex items-center justify-between px-5 py-3 bg-white border-b border-slate-200">
@@ -628,16 +647,18 @@ export default function PlannerPage() {
             </div>
           </div>
         </main>
-      )}
-      {activeModal === 'optimizer' && modalData.semester && (
+      ) : null}
+      {activeModal === 'optimizer' && Boolean(modalData.semester) && (
         <OptimizerModal
-          semester={modalData.semester as any}
+          semester={modalData.semester as Semester}
           onClose={closeModal}
         />
       )}
       {activeModal === 'addSemester' && (
         <AddSemesterModal onClose={closeModal} />
       )}
+      <AddCourseModal />
+      <CourseDetailsModal />
     </div>
   );
 }

@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
-import { Clock, Star, Zap, Check } from 'lucide-react';
+import { useState } from 'react';
+import { Clock, Star, Check } from 'lucide-react';
 import { usePlanStore } from '../../stores/planStore';
 import type { PlannedCourse, Semester } from '../../types';
+import type { OptimizedMeeting, OptimizedSchedule, OptimizedSection } from '../../api/optimizer';
 
 interface ScheduleOptionProps {
-  schedule: any;
+  schedule: OptimizedSchedule;
   idx: number;
   selectedCourses: PlannedCourse[];
   semester: Semester;
@@ -13,7 +14,7 @@ interface ScheduleOptionProps {
 
 export function ScheduleOption({ schedule, idx, selectedCourses, semester, onApplyComplete }: ScheduleOptionProps) {
   const updateCourse = usePlanStore(state => state.updateCourse);
-  const [selectedLinked, setSelectedLinked] = useState<Record<string, any>>({});
+  const [selectedLinked, setSelectedLinked] = useState<Record<string, OptimizedSection>>({});
   const [error, setError] = useState<string | null>(null);
 
   // Parse time for conflict checking
@@ -22,7 +23,7 @@ export function ScheduleOption({ schedule, idx, selectedCourses, semester, onApp
     try {
       const match = timeStr.match(/(\d+):(\d+)\s+(AM|PM)/i);
       if (!match) return null;
-      let [_, h, m, ampm] = match;
+      const [, h, m, ampm] = match;
       let hour = parseInt(h);
       if (ampm.toUpperCase() === 'PM' && hour !== 12) hour += 12;
       if (ampm.toUpperCase() === 'AM' && hour === 12) hour = 0;
@@ -32,7 +33,7 @@ export function ScheduleOption({ schedule, idx, selectedCourses, semester, onApp
     }
   };
 
-  const timesOverlap = (m1: any, m2: any) => {
+  const timesOverlap = (m1: OptimizedMeeting, m2: OptimizedMeeting) => {
     if (!m1.start_time || !m1.end_time || !m1.days_of_week || 
         !m2.start_time || !m2.end_time || !m2.days_of_week) return false;
     
@@ -52,7 +53,7 @@ export function ScheduleOption({ schedule, idx, selectedCourses, semester, onApp
     return Math.max(start1, start2) < Math.min(end1, end2);
   };
 
-  const isConflict = (section1: any, section2: any) => {
+  const isConflict = (section1: OptimizedSection, section2: OptimizedSection) => {
     const m1 = section1.meetings || [];
     const m2 = section2.meetings || [];
     for (const meet1 of m1) {
@@ -63,7 +64,7 @@ export function ScheduleOption({ schedule, idx, selectedCourses, semester, onApp
     return false;
   };
 
-  const checkConflict = (courseId: number, typeCode: string, section: any) => {
+  const checkConflict = (courseId: number, typeCode: string, section: OptimizedSection) => {
     // Check against primary sections
     for (const primary of schedule.sections) {
       if (primary.course_id === courseId && primary.crn === section.crn) continue; // Same section
@@ -80,7 +81,7 @@ export function ScheduleOption({ schedule, idx, selectedCourses, semester, onApp
     return false;
   };
 
-  const handleSelectLinked = (courseId: number, typeCode: string, sectionIdStr: string, availableSections: any[]) => {
+  const handleSelectLinked = (courseId: number, typeCode: string, sectionIdStr: string, availableSections: OptimizedSection[]) => {
     setError(null);
     if (!sectionIdStr) {
       const newLinked = { ...selectedLinked };
@@ -90,6 +91,7 @@ export function ScheduleOption({ schedule, idx, selectedCourses, semester, onApp
     }
 
     const section = availableSections.find(s => s.id.toString() === sectionIdStr);
+    if (!section) return;
     if (section && checkConflict(courseId, typeCode, section)) {
       setError(`Cannot select ${section.section_number || section.crn} due to a time conflict with another class.`);
       return;
@@ -156,7 +158,7 @@ export function ScheduleOption({ schedule, idx, selectedCourses, semester, onApp
       
       <div className="p-5">
         <div className="space-y-4">
-          {schedule.sections.map((section: any, sIdx: number) => (
+          {schedule.sections.map((section, sIdx) => (
             <div key={sIdx} className="flex gap-4 p-3 rounded-xl hover:bg-slate-50 transition-colors border border-transparent hover:border-slate-100">
               <div className="w-1/3">
                 <h4 className="font-semibold text-illinois-blue">
@@ -174,7 +176,7 @@ export function ScheduleOption({ schedule, idx, selectedCourses, semester, onApp
                   </div>
                   
                   {/* Linked Sections Dropdowns */}
-                  {section.linked_sections && Object.entries(section.linked_sections).map(([typeCode, linkedSecs]: [string, any]) => (
+                  {section.linked_sections && Object.entries(section.linked_sections).map(([typeCode, linkedSecs]) => (
                     <div key={typeCode} className="mt-2">
                       <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
                         Select {typeCode}
@@ -185,7 +187,7 @@ export function ScheduleOption({ schedule, idx, selectedCourses, semester, onApp
                         onChange={(e) => handleSelectLinked(section.course_id, typeCode, e.target.value, linkedSecs)}
                       >
                         <option value="">-- Choose {typeCode} --</option>
-                        {linkedSecs.map((ls: any) => (
+                        {linkedSecs.map((ls) => (
                           <option key={ls.id} value={ls.id.toString()}>
                             {ls.section_number || ls.crn} [{ls.enrollment_status || 'Open'}] ({ls.meetings?.[0]?.start_time || 'TBA'} - {ls.meetings?.[0]?.days_of_week || 'TBA'})
                           </option>
@@ -198,7 +200,7 @@ export function ScheduleOption({ schedule, idx, selectedCourses, semester, onApp
               
               <div className="w-2/3 space-y-2">
                 {/* Primary Meetings */}
-                {section.meetings?.map((meeting: any, mIdx: number) => (
+                {section.meetings?.map((meeting, mIdx) => (
                   <MeetingBlock key={`m_${mIdx}`} meeting={meeting} section={section} />
                 ))}
                 
@@ -206,7 +208,7 @@ export function ScheduleOption({ schedule, idx, selectedCourses, semester, onApp
                 {section.linked_sections && Object.keys(section.linked_sections).map(typeCode => {
                   const selected = selectedLinked[`${section.course_id}_${typeCode}`];
                   if (!selected) return null;
-                  return selected.meetings?.map((meeting: any, mIdx: number) => (
+                  return selected.meetings?.map((meeting, mIdx) => (
                      <MeetingBlock key={`ls_${typeCode}_${mIdx}`} meeting={meeting} section={selected} isSecondary />
                   ));
                 })}
@@ -219,7 +221,7 @@ export function ScheduleOption({ schedule, idx, selectedCourses, semester, onApp
   );
 }
 
-function MeetingBlock({ meeting, section, isSecondary = false }: { meeting: any, section: any, isSecondary?: boolean }) {
+function MeetingBlock({ meeting, section, isSecondary = false }: { meeting: OptimizedMeeting, section: OptimizedSection, isSecondary?: boolean }) {
   return (
     <div className={`text-sm flex flex-col gap-1 bg-white border border-slate-100 p-2 rounded-lg ${isSecondary ? 'bg-slate-50 border-dashed' : ''}`}>
       <div className="flex items-center gap-2 text-slate-700 font-medium">
@@ -232,7 +234,7 @@ function MeetingBlock({ meeting, section, isSecondary = false }: { meeting: any,
       </div>
       <div className="pl-5 text-slate-500 text-xs flex flex-col gap-1.5">
         {meeting.instructors?.length === 0 && <span className="italic">Staff</span>}
-        {meeting.instructors?.map((inst: any, iIdx: number) => (
+        {meeting.instructors?.map((inst, iIdx) => (
           <div key={iIdx} className="flex flex-col gap-1 border-l-2 border-slate-100 pl-2">
             <div className="flex justify-between items-center">
               <span className="font-semibold text-slate-700 truncate min-w-0 mr-2">{inst.name}</span>

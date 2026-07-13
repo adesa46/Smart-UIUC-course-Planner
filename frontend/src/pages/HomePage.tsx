@@ -1,15 +1,25 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { useAuthStore } from '../stores';
-import { useState } from 'react';
 import { GraduationCap, BarChart3, Users, Calendar, ArrowRight, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useState, type FormEvent } from 'react';
+import { searchCourses } from '../api/courses';
+import type { Course } from '../types';
 
 export default function HomePage() {
   const { isAuthenticated } = useAuthStore();
-  const navigate = useNavigate();
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<Course[]>([]);
+  const [searching, setSearching] = useState(false);
 
-
+  const search = async (event: FormEvent) => {
+    event.preventDefault();
+    if (query.trim().length < 2) return;
+    setSearching(true);
+    try { setResults((await searchCourses(query.trim())).slice(0, 5)); }
+    finally { setSearching(false); }
+  };
   const containerVariants = {
     hidden: { opacity: 0 },
     visible: {
@@ -59,6 +69,13 @@ export default function HomePage() {
               {isAuthenticated ? 'Go to Planner' : 'Get Started - It\'s Free'}
               <ArrowRight className="h-5 w-5" />
             </Link>
+          </motion.div>
+          <motion.div variants={itemVariants} className="relative mx-auto mt-8 max-w-xl text-left">
+            <form onSubmit={search} className="flex rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/5">
+              <input value={query} onChange={(e) => { setQuery(e.target.value); if (!e.target.value) setResults([]); }} placeholder="Find a course — try CS 128" className="min-w-0 flex-1 bg-transparent px-4 py-2.5 text-sm outline-none" />
+              <button disabled={searching || query.trim().length < 2} className="rounded-xl bg-illinois-blue px-5 text-sm font-semibold text-white disabled:opacity-50">{searching ? 'Searching…' : 'Search'}</button>
+            </form>
+            {results.length > 0 && <div className="absolute z-20 mt-2 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl">{results.map((course) => <Link key={course.id} to={`/courses/${course.subject_code}/${course.number}`} className="flex items-center justify-between rounded-xl px-3 py-3 hover:bg-slate-50"><span><strong className="text-illinois-blue">{course.subject_code} {course.number}</strong><span className="ml-3 text-sm text-slate-500">{course.title}</span></span><ArrowRight size={16} className="text-slate-300" /></Link>)}</div>}
           </motion.div>
         </motion.div>
       </section>

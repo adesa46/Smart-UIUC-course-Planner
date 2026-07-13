@@ -12,7 +12,25 @@ export interface OptimizedSchedule {
   score: number;
   gpa_score: number;
   rmp_score: number;
-  sections: any[];
+  sections: OptimizedSection[];
+}
+
+export interface OptimizedInstructor extends Instructor {
+  prof_gpa?: number;
+  disparity?: number;
+}
+
+export interface OptimizedMeeting extends Omit<Meeting, 'instructors'> {
+  instructors: OptimizedInstructor[];
+}
+
+export interface OptimizedSection extends Omit<Section, 'meetings'> {
+  course_id: number;
+  course_subject: string;
+  course_number: string;
+  course_avg_gpa?: number;
+  meetings: OptimizedMeeting[];
+  linked_sections?: Record<string, OptimizedSection[]>;
 }
 
 export const optimizeSchedule = async (request: OptimizeRequest): Promise<OptimizedSchedule[]> => {
@@ -31,3 +49,4 @@ export const optimizeSchedule = async (request: OptimizeRequest): Promise<Optimi
 
   return response.json();
 };
+import type { Instructor, Meeting, Section } from '../types';

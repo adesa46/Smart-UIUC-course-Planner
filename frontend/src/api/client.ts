@@ -35,7 +35,11 @@ api.interceptors.response.use(
       originalRequest._retry = true;
 
       try {
-        const response = await api.post('/api/auth/refresh');
+        const refreshToken = localStorage.getItem('refresh_token');
+        if (!refreshToken) throw new Error('No refresh token');
+        const response = await axios.post(`${API_BASE_URL}/api/auth/refresh`, {}, {
+          headers: { Authorization: `Bearer ${refreshToken}` },
+        });
         const { access_token } = response.data;
 
         localStorage.setItem('access_token', access_token);
@@ -45,6 +49,8 @@ api.interceptors.response.use(
       } catch (refreshError) {
         // Refresh failed, clear token and redirect to login
         localStorage.removeItem('access_token');
+        localStorage.removeItem('refresh_token');
+        localStorage.removeItem('user');
         window.location.href = '/login';
         return Promise.reject(refreshError);
       }

@@ -1,5 +1,7 @@
 import os
+import re
 import secrets
+import uuid
 from datetime import datetime, timedelta
 from functools import wraps
 
@@ -21,10 +23,14 @@ from app.database import Database
 from app.optimizer import ScheduleOptimizer
 
 app = Flask(__name__)
-CORS(app, supports_credentials=True)
+CORS(app, resources={r"/api/*": {"origins": os.environ.get(
+    "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
+).split(",")}}, supports_credentials=True)
 
 # JWT Configuration
-app.config['JWT_SECRET_KEY'] = os.environ.get('JWT_SECRET_KEY', secrets.token_hex(32))
+app.config['JWT_SECRET_KEY'] = os.environ.get(
+    'JWT_SECRET_KEY', 'uiuc-course-planner-development-secret-change-in-production'
+)
 app.config['JWT_ACCESS_TOKEN_EXPIRES'] = timedelta(minutes=15)
 app.config['JWT_REFRESH_TOKEN_EXPIRES'] = timedelta(days=7)
 app.config['JWT_TOKEN_LOCATION'] = ['headers']
@@ -47,7 +53,26 @@ def auth_required(f):
 
 @app.route('/')
 def home():
-    return "UIUC Course API is Running!"
+    return jsonify({"name": "UIUC Course Planner API", "status": "ok"})
+
+
+@app.route('/api/health')
+def health():
+    return jsonify({"status": "ok", "database": db.get_stats()})
+
+
+def public_user(user):
+    result = dict(user)
+    result.pop('password_hash', None)
+    return result
+
+
+def issue_tokens(user_id):
+    identity = str(user_id)
+    return {
+        "access_token": create_access_token(identity=identity),
+        "refresh_token": create_refresh_token(identity=identity),
+    }
 
 
 # ==================== GPA Endpoints ====================
@@ -206,14 +231,18 @@ def register():
     if not data:
         return jsonify({"error": "No data provided"}), 400
 
-    email = data.get('email')
+    email = (data.get('email') or '').strip().lower()
     password = data.get('password')
 
     if not email or not password:
         return jsonify({"error": "Email and password are required"}), 400
 
-    if len(password) < 6:
-        return jsonify({"error": "Password must be at least 6 characters"}), 400
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        return jsonify({"error": "Enter a valid email address"}), 400
+    if len(password) < 8:
+        return jsonify({"error": "Password must be at least 8 characters"}), 400
+    if data.get('start_term') not in (None, 'fall', 'spring', 'summer', 'winter'):
+        return jsonify({"error": "Invalid start term"}), 400
 
     # Check if user exists
     existing_user = db.get_user_by_email(email)
@@ -233,16 +262,8 @@ def register():
         start_term=data.get('start_term')
     )
 
-    user = db.get_user_by_id(user_id)
-    del user['password_hash']
-
-    # Create tokens
-    access_token = create_access_token(identity=str(user_id))
-
-    return jsonify({
-        "user": user,
-        "access_token": access_token
-    }), 201
+    user = public_user(db.get_user_by_id(user_id))
+    return jsonify({"user": user, **issue_tokens(user_id)}), 201
 
 
 @app.route('/api/auth/login', methods=['POST'])
@@ -254,7 +275,7 @@ def login():
     if not data:
         return jsonify({"error": "No data provided"}), 400
 
-    email = data.get('email')
+    email = (data.get('email') or '').strip().lower()
     password = data.get('password')
 
     if not email or not password:
@@ -267,16 +288,23 @@ def login():
     if not bcrypt.checkpw(password.encode('utf-8'), user['password_hash'].encode('utf-8')):
         return jsonify({"error": "Invalid email or password"}), 401
 
-    # Create tokens
-    access_token = create_access_token(identity=str(user['id']))
+    return jsonify({"user": public_user(user), **issue_tokens(user['id'])})
 
-    user_response = dict(user)
-    del user_response['password_hash']
 
-    return jsonify({
-        "user": user_response,
-        "access_token": access_token
-    })
+@app.route('/api/auth/guest', methods=['POST'])
+def guest_login():
+    """Create a private server-backed guest workspace for instant evaluation."""
+    guest_id = uuid.uuid4().hex
+    password_hash = bcrypt.hashpw(secrets.token_bytes(32), bcrypt.gensalt()).decode('utf-8')
+    user_id = db.create_user(
+        email=f"guest-{guest_id}@planner.local",
+        password_hash=password_hash,
+        name="Guest Student",
+        start_year=datetime.now().year,
+        start_term='fall',
+    )
+    user = public_user(db.get_user_by_id(user_id))
+    return jsonify({"user": user, **issue_tokens(user_id)}), 201
 
 
 @app.route('/api/auth/logout', methods=['POST'])
@@ -286,7 +314,7 @@ def logout():
 
 
 @app.route('/api/auth/refresh', methods=['POST'])
-@auth_required
+@jwt_required(refresh=True)
 def refresh():
     if not AUTH_ENABLED:
         return jsonify({"error": "Authentication not enabled"}), 503
@@ -307,8 +335,7 @@ def get_me():
     if not user:
         return jsonify({"error": "User not found"}), 404
 
-    del user['password_hash']
-    return jsonify(user)
+    return jsonify(public_user(user))
 
 
 @app.route('/api/auth/me', methods=['PUT'])
@@ -318,14 +345,16 @@ def update_me():
         return jsonify({"error": "Authentication not enabled"}), 503
 
     user_id = int(get_jwt_identity())
-    data = request.get_json()
+    data = request.get_json() or {}
+
+    if data.get('start_term') not in (None, 'fall', 'spring', 'summer', 'winter'):
+        return jsonify({"error": "Invalid start term"}), 400
 
     user = db.update_user(user_id, **data)
     if not user:
         return jsonify({"error": "User not found"}), 404
 
-    del user['password_hash']
-    return jsonify(user)
+    return jsonify(public_user(user))
 
 
 # ==================== Plan Endpoints ====================
@@ -350,7 +379,9 @@ def create_plan():
     user_id = int(get_jwt_identity())
     data = request.get_json() or {}
 
-    name = data.get('name', 'My Plan')
+    name = (data.get('name') or 'My Plan').strip()
+    if len(name) > 80:
+        return jsonify({"error": "Plan name must be 80 characters or fewer"}), 400
     start_year = data.get('start_year')
     start_term = data.get('start_term')
 
@@ -426,6 +457,8 @@ def add_semester(plan_id):
 
     if not data or 'year' not in data or 'term' not in data:
         return jsonify({"error": "Year and term are required"}), 400
+    if data.get('term') not in ('fall', 'spring', 'summer', 'winter'):
+        return jsonify({"error": "Invalid term"}), 400
 
     semester = db.add_plan_semester(plan_id, data['year'], data['term'], user_id)
     if not semester:
@@ -471,6 +504,8 @@ def add_course_to_semester(plan_id, semester_id):
         return jsonify({"error": "Semester not found"}), 404
 
     data = request.get_json() or {}
+    if not data.get('course_id') and not (data.get('custom_name') or '').strip():
+        return jsonify({"error": "Choose a course or provide a custom name"}), 400
     course = db.add_planned_course(
         semester_id=semester_id,
         course_id=data.get('course_id'),
@@ -495,7 +530,12 @@ def update_course_in_plan(plan_id, course_id):
     if not plan:
         return jsonify({"error": "Plan not found"}), 404
 
+    if not db.planned_course_belongs_to_plan(course_id, plan_id):
+        return jsonify({"error": "Course not found"}), 404
+
     data = request.get_json() or {}
+    if data.get('semester_id') and not any(s['id'] == data['semester_id'] for s in plan['semesters']):
+        return jsonify({"error": "Destination semester not found"}), 404
     course = db.update_planned_course(course_id, **data)
 
     if not course:
@@ -517,6 +557,9 @@ def delete_course_from_plan(plan_id, course_id):
     if not plan:
         return jsonify({"error": "Plan not found"}), 404
 
+    if not db.planned_course_belongs_to_plan(course_id, plan_id):
+        return jsonify({"error": "Course not found"}), 404
+
     success = db.delete_planned_course(course_id)
     if not success:
         return jsonify({"error": "Course not found"}), 404
@@ -537,6 +580,8 @@ def optimize_schedule():
     
     if not courses:
         return jsonify({"error": "No courses provided"}), 400
+    if len(courses) > 12:
+        return jsonify({"error": "Optimize at most 12 courses at a time"}), 400
         
     optimizer = ScheduleOptimizer()
     schedules = optimizer.optimize(courses, year, term, criteria, blocked_times)

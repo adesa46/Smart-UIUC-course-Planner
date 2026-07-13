@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Search, Plus, Loader2, AlertTriangle, Star, TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import { X, Search, Plus, Loader2, AlertTriangle, Star } from 'lucide-react';
 import { useUIStore, usePlanStore } from '../../stores';
 import * as coursesApi from '../../api/courses';
 import type { Course, CourseWithGPA } from '../../types';
@@ -22,21 +22,22 @@ function CourseSearchResultItem({
   const [isLoading, setIsLoading] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
-  useEffect(() => {
-    if (expanded && !details) {
+  const toggleExpanded = () => {
+    const next = !expanded;
+    setExpanded(next);
+    if (next && !details) {
       setIsLoading(true);
-      coursesApi.getCourse(course.subject_code, course.number, year, term)
+      void coursesApi.getCourse(course.subject_code, course.number, year, term)
         .then(setDetails)
-        .catch(console.error)
         .finally(() => setIsLoading(false));
     }
-  }, [expanded, course, details, year, term]);
+  };
 
   return (
     <div className="border border-gray-200 rounded-lg overflow-hidden bg-white shadow-sm transition-all hover:border-illinois-orange/30">
       <div 
         className="p-3 flex justify-between items-start cursor-pointer"
-        onClick={() => setExpanded(!expanded)}
+        onClick={toggleExpanded}
       >
         <div className="flex-1">
           <div className="flex items-center gap-2">
@@ -188,7 +189,7 @@ export function AddCourseModal() {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isOpen = activeModal === 'addCourse';
-  const semesterId = (modalData?.semesterId as number | undefined) || (modalData?.semester as any)?.id;
+  const semesterId = (modalData?.semesterId as number | undefined) || (modalData?.semester as { id?: number } | undefined)?.id;
 
   useEffect(() => {
     if (!isOpen) {
@@ -365,7 +366,7 @@ export function AddCourseModal() {
                             onAdd={handleAddCourse}
                             isAdding={isAdding}
                             year={modalData?.year ? String(modalData.year) : undefined}
-                            term={modalData?.term}
+                            term={typeof modalData?.term === 'string' ? modalData.term : undefined}
                           />
                         ))}
                       </div>

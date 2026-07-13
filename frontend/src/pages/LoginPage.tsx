@@ -1,167 +1,74 @@
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { AlertCircle, ArrowRight, BookOpen, GraduationCap, UserCircle } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { useAuthStore } from '../stores';
-import { GraduationCap, AlertCircle, UserCircle } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { GoogleLogin, type CredentialResponse } from '@react-oauth/google';
-import { useState } from 'react';
+
+const errorMessage = (error: unknown) => {
+  if (typeof error === 'object' && error && 'response' in error) {
+    return (error as { response?: { data?: { error?: string } } }).response?.data?.error || 'Unable to sign in.';
+  }
+  return 'Unable to reach the server. Please try again.';
+};
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { loginWithGoogle, loginAsGuest, isLoading } = useAuthStore();
+  const { login, register, loginAsGuest, isLoading } = useAuthStore();
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
   const [error, setError] = useState('');
+  const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || '/planner';
 
-  const from = (location.state as { from?: Location })?.from?.pathname || '/planner';
-
-  const handleGoogleSuccess = async (credentialResponse: CredentialResponse) => {
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
     setError('');
-    if (credentialResponse.credential) {
-      try {
-        await loginWithGoogle(credentialResponse.credential);
-        navigate(from, { replace: true });
-      } catch (err) {
-        setError('Failed to sign in with Google. Please try again.');
-      }
-    }
+    try {
+      if (mode === 'login') await login({ email, password });
+      else await register({ email, password, name: name.trim() || undefined });
+      navigate(from, { replace: true });
+    } catch (e) { setError(errorMessage(e)); }
   };
 
-  const handleGoogleError = () => {
-    setError('Google sign-in failed. Please try again.');
-  };
-
-  const handleGuestLogin = () => {
-    loginAsGuest();
-    navigate(from, { replace: true });
+  const guest = async () => {
+    setError('');
+    try { await loginAsGuest(); navigate(from, { replace: true }); }
+    catch (e) { setError(errorMessage(e)); }
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center px-4">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
-        className="w-full max-w-md"
-      >
-        {/* Logo */}
-        <Link to="/" className="flex items-center justify-center gap-2 mb-8">
-          <motion.div
-            initial={{ rotate: -10 }}
-            animate={{ rotate: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <GraduationCap className="h-8 w-8 text-orange-500" />
-          </motion.div>
-          <span className="text-xl font-semibold">UIUC Course Planner</span>
-        </Link>
+    <div className="min-h-screen bg-[#f5f3ef] grid lg:grid-cols-[1.05fr_.95fr]">
+      <section className="hidden lg:flex relative overflow-hidden bg-illinois-blue text-white p-14 flex-col justify-between">
+        <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_20%_20%,#E84A27_0,transparent_36%),radial-gradient(circle_at_80%_80%,#5f7da8_0,transparent_35%)]" />
+        <Link to="/" className="relative flex items-center gap-3 font-semibold text-lg"><GraduationCap className="text-illinois-orange" /> Illinois Course Planner</Link>
+        <div className="relative max-w-xl">
+          <p className="text-orange-300 uppercase tracking-[.22em] text-xs font-bold mb-5">Build the semester you want</p>
+          <h1 className="text-5xl font-semibold leading-[1.08] tracking-tight">Course planning that understands the details.</h1>
+          <p className="mt-6 text-blue-100 text-lg leading-relaxed">Compare historical grades, instructor ratings, and real section times—then keep your entire academic roadmap in one place.</p>
+        </div>
+        <div className="relative flex gap-8 text-sm text-blue-100"><span className="flex gap-2"><BookOpen size={18} /> 389 courses</span><span>2,198 sections</span><span>22K GPA records</span></div>
+      </section>
 
-        {/* Login Card */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.98 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.3, delay: 0.1 }}
-          className="bg-white rounded-xl shadow-sm border border-gray-200 p-8"
-        >
-          <h1 className="text-2xl font-bold text-gray-900 text-center mb-2">
-            Welcome
-          </h1>
-          <p className="text-gray-500 text-center mb-6">
-            Sign in to save your course plans
-          </p>
+      <main className="flex items-center justify-center p-6 sm:p-10">
+        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md">
+          <Link to="/" className="lg:hidden flex items-center gap-2 font-semibold mb-10"><GraduationCap className="text-illinois-orange" /> Illinois Course Planner</Link>
+          <p className="text-xs font-bold uppercase tracking-[.18em] text-illinois-orange mb-3">{mode === 'login' ? 'Welcome back' : 'Create your workspace'}</p>
+          <h2 className="text-3xl font-semibold tracking-tight text-slate-950">{mode === 'login' ? 'Sign in to your plan' : 'Start planning smarter'}</h2>
+          <p className="text-slate-500 mt-2 mb-8">Your plans are securely saved and available across sessions.</p>
 
-          <AnimatePresence>
-            {error && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 text-red-700 text-sm"
-              >
-                <AlertCircle className="h-4 w-4 flex-shrink-0" />
-                {error}
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Google Sign-In Button */}
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-            className="flex justify-center"
-          >
-            {isLoading ? (
-              <div className="flex items-center justify-center py-3">
-                <motion.div
-                  animate={{ rotate: 360 }}
-                  transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
-                  className="w-6 h-6 border-2 border-orange-500 border-t-transparent rounded-full"
-                />
-              </div>
-            ) : (
-              <GoogleLogin
-                onSuccess={handleGoogleSuccess}
-                onError={handleGoogleError}
-                useOneTap
-                theme="outline"
-                size="large"
-                text="signin_with"
-                shape="rectangular"
-                width="300"
-              />
-            )}
-          </motion.div>
-
-          {/* Divider */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.25 }}
-            className="flex items-center gap-4 my-6"
-          >
-            <div className="flex-1 border-t border-gray-200" />
-            <span className="text-sm text-gray-400">or</span>
-            <div className="flex-1 border-t border-gray-200" />
-          </motion.div>
-
-          {/* Guest Login Button */}
-          <motion.button
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-            whileHover={{ scale: 1.01 }}
-            whileTap={{ scale: 0.99 }}
-            onClick={handleGuestLogin}
-            className="w-full flex items-center justify-center gap-2 py-3 px-4 border border-gray-300 rounded-lg text-gray-700 font-medium hover:bg-gray-50 hover:border-gray-400 transition-colors"
-          >
-            <UserCircle className="h-5 w-5" />
-            Continue as Guest
-          </motion.button>
-          <p className="text-xs text-gray-400 text-center mt-2">
-            Data saved locally in your browser
-          </p>
-
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.4 }}
-            className="mt-6 text-center text-xs text-gray-400"
-          >
-            By signing in, you agree to our terms of service.
-          </motion.p>
+          {error && <div className="mb-5 flex gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle size={18} className="shrink-0" />{error}</div>}
+          <form onSubmit={submit} className="space-y-4">
+            {mode === 'register' && <label className="block text-sm font-medium text-slate-700">Name <span className="text-slate-400">(optional)</span><input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 outline-none focus:border-illinois-orange focus:ring-4 focus:ring-orange-100" /></label>}
+            <label className="block text-sm font-medium text-slate-700">Email<input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="netid@illinois.edu" className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 outline-none focus:border-illinois-orange focus:ring-4 focus:ring-orange-100" /></label>
+            <label className="block text-sm font-medium text-slate-700">Password<input required minLength={8} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder="At least 8 characters" className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 outline-none focus:border-illinois-orange focus:ring-4 focus:ring-orange-100" /></label>
+            <button disabled={isLoading} className="w-full rounded-xl bg-illinois-orange px-4 py-3.5 font-semibold text-white shadow-lg shadow-orange-500/15 hover:bg-illinois-orange-dark disabled:opacity-60 flex items-center justify-center gap-2">{isLoading ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}<ArrowRight size={18} /></button>
+          </form>
+          <button onClick={guest} disabled={isLoading} className="mt-3 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 font-medium text-slate-700 hover:bg-slate-50 flex items-center justify-center gap-2"><UserCircle size={19} />Try as a guest</button>
+          <p className="mt-6 text-center text-sm text-slate-500">{mode === 'login' ? 'New here?' : 'Already have an account?'} <button onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); }} className="font-semibold text-illinois-orange hover:underline">{mode === 'login' ? 'Create an account' : 'Sign in'}</button></p>
         </motion.div>
-
-        {/* Back to Home */}
-        <motion.p
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.4 }}
-          className="mt-6 text-center text-sm text-gray-600"
-        >
-          <Link to="/" className="text-orange-500 hover:text-orange-600 font-medium">
-            &larr; Back to Home
-          </Link>
-        </motion.p>
-      </motion.div>
+      </main>
     </div>
   );
 }

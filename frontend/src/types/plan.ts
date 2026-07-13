@@ -1,4 +1,4 @@
-import type { Course } from './course';
+import type { Course, Section } from './course';
 
 export type TermType = 'fall' | 'spring' | 'summer' | 'winter';
 export type CourseStatus = 'planned' | 'completed' | 'in_progress';
@@ -14,7 +14,7 @@ export interface PlannedCourse {
   status: CourseStatus;
   is_transfer: boolean;
   notes: string | null;
-  selected_sections?: any[];
+  selected_sections?: Section[];
 }
 
 export interface Semester {

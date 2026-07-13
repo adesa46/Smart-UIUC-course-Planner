@@ -1,194 +1,108 @@
 import { create } from 'zustand';
-import { jwtDecode } from 'jwt-decode';
-import type { User } from '../types';
-
-interface GoogleUser {
-  email: string;
-  name: string;
-  picture: string;
-  sub: string; // Google user ID
-}
+import * as authApi from '../api/auth';
+import type { LoginData, RegisterData, User } from '../types';
 
 interface AuthState {
   user: User | null;
   token: string | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-
-  loginWithGoogle: (credential: string) => Promise<void>;
-  loginAsGuest: () => void;
+  login: (data: LoginData) => Promise<void>;
+  register: (data: RegisterData) => Promise<void>;
+  loginAsGuest: () => Promise<void>;
   logout: () => Promise<void>;
   loadUser: () => Promise<void>;
-  updateProfile: (data: Partial<User>) => void;
+  updateProfile: (data: Partial<User>) => Promise<void>;
   setToken: (token: string | null) => void;
 }
 
-export const useAuthStore = create<AuthState>((set, get) => ({
+const storeSession = (accessToken: string, refreshToken?: string) => {
+  localStorage.setItem('access_token', accessToken);
+  if (refreshToken) localStorage.setItem('refresh_token', refreshToken);
+};
+
+const clearSession = () => {
+  localStorage.removeItem('access_token');
+  localStorage.removeItem('refresh_token');
+  localStorage.removeItem('user');
+};
+
+export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   token: localStorage.getItem('access_token'),
-  isLoading: false,
-  isAuthenticated: !!localStorage.getItem('access_token'),
+  isLoading: Boolean(localStorage.getItem('access_token')),
+  isAuthenticated: Boolean(localStorage.getItem('access_token')),
 
-  loginWithGoogle: async (credential: string) => {
+  login: async (data) => {
     set({ isLoading: true });
     try {
-      // Decode the Google JWT to get user info
-      const decoded = jwtDecode<GoogleUser>(credential);
-
-      // Store the Google credential as our auth token
-      localStorage.setItem('access_token', credential);
-
-      // Create user object from Google data
-      const user: User = {
-        id: 0, // No server-side ID needed
-        email: decoded.email,
-        name: decoded.name,
-        major: localStorage.getItem('user_major') || null,
-        start_year: parseInt(localStorage.getItem('user_start_year') || '') || null,
-        start_term: localStorage.getItem('user_start_term') as 'fall' | 'spring' | null,
-        created_at: new Date().toISOString(),
-      };
-
-      // Store user data locally
-      localStorage.setItem('user', JSON.stringify(user));
-
-      set({
-        user,
-        token: credential,
-        isAuthenticated: true,
-        isLoading: false,
-      });
-    } catch (error) {
+      const response = await authApi.login(data);
+      storeSession(response.access_token, response.refresh_token);
+      localStorage.setItem('user', JSON.stringify(response.user));
+      set({ user: response.user, token: response.access_token, isAuthenticated: true });
+    } finally {
       set({ isLoading: false });
-      throw error;
     }
   },
 
-  loginAsGuest: () => {
-    const guestToken = 'guest_' + Date.now();
-    localStorage.setItem('access_token', guestToken);
+  register: async (data) => {
+    set({ isLoading: true });
+    try {
+      const response = await authApi.register(data);
+      storeSession(response.access_token, response.refresh_token);
+      localStorage.setItem('user', JSON.stringify(response.user));
+      set({ user: response.user, token: response.access_token, isAuthenticated: true });
+    } finally {
+      set({ isLoading: false });
+    }
+  },
 
-    const user: User = {
-      id: 0,
-      email: 'guest@uiuc.edu',
-      name: 'Guest User',
-      major: null,
-      start_year: new Date().getFullYear(),
-      start_term: 'fall',
-      created_at: new Date().toISOString(),
-    };
-
-    localStorage.setItem('user', JSON.stringify(user));
-
-    set({
-      user,
-      token: guestToken,
-      isAuthenticated: true,
-      isLoading: false,
-    });
+  loginAsGuest: async () => {
+    set({ isLoading: true });
+    try {
+      const response = await authApi.guestLogin();
+      storeSession(response.access_token, response.refresh_token);
+      localStorage.setItem('user', JSON.stringify(response.user));
+      set({ user: response.user, token: response.access_token, isAuthenticated: true });
+    } finally {
+      set({ isLoading: false });
+    }
   },
 
   logout: async () => {
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('user');
-    set({
-      user: null,
-      token: null,
-      isAuthenticated: false,
-    });
+    try { await authApi.logout(); } catch { /* Local logout still succeeds offline. */ }
+    clearSession();
+    set({ user: null, token: null, isAuthenticated: false, isLoading: false });
   },
 
   loadUser: async () => {
-    const token = get().token;
+    const token = localStorage.getItem('access_token');
     if (!token) {
-      set({ isAuthenticated: false });
+      set({ user: null, isAuthenticated: false, isLoading: false });
       return;
     }
-
     set({ isLoading: true });
     try {
-      // Try to get user from localStorage first (for Google auth and guest)
-      const storedUser = localStorage.getItem('user');
-      if (storedUser) {
-        const user = JSON.parse(storedUser) as User;
-        set({ user, isAuthenticated: true, isLoading: false });
-        return;
-      }
-
-      // For guest tokens, just set as authenticated
-      if (token.startsWith('guest_')) {
-        const user: User = {
-          id: 0,
-          email: 'guest@uiuc.edu',
-          name: 'Guest User',
-          major: null,
-          start_year: new Date().getFullYear(),
-          start_term: 'fall',
-          created_at: new Date().toISOString(),
-        };
-        localStorage.setItem('user', JSON.stringify(user));
-        set({ user, isAuthenticated: true, isLoading: false });
-        return;
-      }
-
-      // Fallback: try to decode the Google JWT
-      try {
-        const decoded = jwtDecode<GoogleUser>(token);
-        const user: User = {
-          id: 0,
-          email: decoded.email,
-          name: decoded.name,
-          major: localStorage.getItem('user_major') || null,
-          start_year: parseInt(localStorage.getItem('user_start_year') || '') || null,
-          start_term: localStorage.getItem('user_start_term') as 'fall' | 'spring' | null,
-          created_at: new Date().toISOString(),
-        };
-        localStorage.setItem('user', JSON.stringify(user));
-        set({ user, isAuthenticated: true, isLoading: false });
-      } catch {
-        // Token is invalid or expired
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('user');
-        set({
-          user: null,
-          token: null,
-          isAuthenticated: false,
-          isLoading: false,
-        });
-      }
+      const user = await authApi.getMe();
+      localStorage.setItem('user', JSON.stringify(user));
+      set({ user, token: localStorage.getItem('access_token'), isAuthenticated: true });
     } catch {
-      localStorage.removeItem('access_token');
-      localStorage.removeItem('user');
-      set({
-        user: null,
-        token: null,
-        isAuthenticated: false,
-        isLoading: false,
-      });
+      clearSession();
+      set({ user: null, token: null, isAuthenticated: false });
+    } finally {
+      set({ isLoading: false });
     }
   },
 
-  updateProfile: (data: Partial<User>) => {
-    const { user } = get();
-    if (!user) return;
-
-    // Store profile data locally
-    if (data.major) localStorage.setItem('user_major', data.major);
-    if (data.start_year) localStorage.setItem('user_start_year', data.start_year.toString());
-    if (data.start_term) localStorage.setItem('user_start_term', data.start_term);
-
-    const updatedUser = { ...user, ...data };
-    localStorage.setItem('user', JSON.stringify(updatedUser));
-    set({ user: updatedUser });
+  updateProfile: async (data) => {
+    const user = await authApi.updateProfile(data);
+    localStorage.setItem('user', JSON.stringify(user));
+    set({ user });
   },
 
-  setToken: (token: string | null) => {
-    if (token) {
-      localStorage.setItem('access_token', token);
-    } else {
-      localStorage.removeItem('access_token');
-      localStorage.removeItem('user');
-    }
-    set({ token, isAuthenticated: !!token });
+  setToken: (token) => {
+    if (token) localStorage.setItem('access_token', token);
+    else clearSession();
+    set({ token, isAuthenticated: Boolean(token) });
   },
 }));

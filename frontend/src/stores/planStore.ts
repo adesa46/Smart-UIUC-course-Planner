@@ -1,76 +1,12 @@
 import { create } from 'zustand';
-import type { Plan, PlanSummary, CreatePlanData, PlannedCourse, Semester, TermType, Course } from '../types';
-
-// LocalStorage helpers
-const PLANS_KEY = 'uiuc_planner_plans';
+import * as plansApi from '../api/plans';
+import type { Course, CreatePlanData, Plan, PlannedCourse, PlanSummary, TermType } from '../types';
 
 export const isPastSemester = (year: number, term: TermType): boolean => {
   const now = new Date();
-  const currentYear = now.getFullYear();
-  const month = now.getMonth();
-  
-  // 0-4: Spring, 5-7: Summer, 8-11: Fall
-  let currentTermIdx = month < 5 ? 0 : month < 8 ? 1 : 2;
-  const terms: TermType[] = ['spring', 'summer', 'fall', 'winter'];
-  
-  const currentTermValue = currentYear * 4 + currentTermIdx;
-  const termIdx = terms.indexOf(term);
-  const semValue = year * 4 + (termIdx >= 0 ? termIdx : 0);
-  
-  return semValue < currentTermValue;
-};
-
-const getStoredPlans = (): Plan[] => {
-  try {
-    const stored = localStorage.getItem(PLANS_KEY);
-    const plans: Plan[] = stored ? JSON.parse(stored) : [];
-    // Filter out past semesters for each plan
-    return plans.map(plan => ({
-      ...plan,
-      semesters: plan.semesters.filter(sem => !isPastSemester(sem.year, sem.term))
-    }));
-  } catch {
-    return [];
-  }
-};
-
-const saveStoredPlans = (plans: Plan[]) => {
-  localStorage.setItem(PLANS_KEY, JSON.stringify(plans));
-};
-
-let nextId = Date.now();
-const generateId = (): number => {
-  return nextId++;
-};
-
-// Generate default semesters based on start year/term
-const generateDefaultSemesters = (startYear?: number, startTerm?: TermType): Semester[] => {
-  const year = startYear || new Date().getFullYear();
-  const term = startTerm || 'fall';
-  const semesters: Semester[] = [];
-
-  const terms: TermType[] = ['fall', 'spring'];
-  let currentYear = year;
-  let termIndex = term === 'fall' ? 0 : 1;
-
-  for (let i = 0; i < 8; i++) {
-    semesters.push({
-      id: generateId(),
-      year: currentYear,
-      term: terms[termIndex],
-      sort_order: i,
-      courses: [],
-    });
-
-    if (termIndex === 1) {
-      currentYear++;
-      termIndex = 0;
-    } else {
-      termIndex = 1;
-    }
-  }
-
-  return semesters;
+  const currentTerm = now.getMonth() < 5 ? 'spring' : now.getMonth() < 8 ? 'summer' : 'fall';
+  const order: TermType[] = ['spring', 'summer', 'fall', 'winter'];
+  return year * 4 + order.indexOf(term) < now.getFullYear() * 4 + order.indexOf(currentTerm);
 };
 
 interface PlanState {
@@ -79,396 +15,137 @@ interface PlanState {
   isLoading: boolean;
   isDirty: boolean;
   error: string | null;
-
   loadPlans: () => Promise<void>;
   loadPlan: (id: number) => Promise<void>;
   createPlan: (data: CreatePlanData) => Promise<Plan>;
   deletePlan: (id: number) => Promise<void>;
   setActivePlan: (plan: Plan | null) => void;
-
-  addCourse: (semesterId: number, courseData: {
-    course_id?: number;
-    course?: Course;
-    custom_name?: string;
-    credit_hours: number;
-  }) => Promise<void>;
+  addCourse: (semesterId: number, data: { course_id?: number; course?: Course; custom_name?: string | null; credit_hours: number }) => Promise<void>;
   updateCourse: (semesterId: number, courseId: number, updates: Partial<PlannedCourse>) => Promise<void>;
   removeCourse: (semesterId: number, courseId: number) => Promise<void>;
-  moveCourse: (fromSemId: number, toSemId: number, courseId: number) => void;
-  updateCourseStatus: (courseId: number, status: string) => Promise<void>;
-
+  moveCourse: (fromSemId: number, toSemId: number, courseId: number) => Promise<void>;
+  updateCourseStatus: (courseId: number, status: PlannedCourse['status']) => Promise<void>;
   addSemester: (year: number, term: TermType) => Promise<void>;
   removeSemester: (semesterId: number) => Promise<void>;
-
   savePlan: () => Promise<void>;
   clearError: () => void;
 }
 
+const messageFor = (error: unknown, fallback: string) => {
+  if (typeof error === 'object' && error && 'response' in error) {
+    const response = (error as { response?: { data?: { error?: string } } }).response;
+    return response?.data?.error || fallback;
+  }
+  return error instanceof Error ? error.message : fallback;
+};
+
 export const usePlanStore = create<PlanState>((set, get) => ({
-  plans: [],
-  activePlan: null,
-  isLoading: false,
-  isDirty: false,
-  error: null,
+  plans: [], activePlan: null, isLoading: false, isDirty: false, error: null,
 
   loadPlans: async () => {
     set({ isLoading: true, error: null });
-    try {
-      const allPlans = getStoredPlans();
-      const summaries: PlanSummary[] = allPlans.map((plan) => ({
-        id: plan.id,
-        name: plan.name,
-        created_at: plan.created_at,
-        total_credits: plan.semesters.reduce(
-          (sum, sem) => sum + sem.courses.reduce((s, c) => s + c.credit_hours, 0),
-          0
-        ),
-        semester_count: plan.semesters.length,
-      }));
-      set({ plans: summaries, isLoading: false });
-    } catch {
-      set({ error: 'Failed to load plans', isLoading: false });
-    }
+    try { set({ plans: await plansApi.getPlans() }); }
+    catch (e) { set({ error: messageFor(e, 'Failed to load plans') }); }
+    finally { set({ isLoading: false }); }
   },
 
-  loadPlan: async (id: number) => {
+  loadPlan: async (id) => {
+    set({ isLoading: true, error: null });
+    try { set({ activePlan: await plansApi.getPlan(id) }); }
+    catch (e) { set({ error: messageFor(e, 'Plan not found'), activePlan: null }); }
+    finally { set({ isLoading: false }); }
+  },
+
+  createPlan: async (data) => {
     set({ isLoading: true, error: null });
     try {
-      const allPlans = getStoredPlans();
-      const plan = allPlans.find((p) => p.id === id);
-      if (plan) {
-        set({ activePlan: plan, isLoading: false });
-      } else {
-        set({ error: 'Plan not found', isLoading: false });
-      }
-    } catch {
-      set({ error: 'Failed to load plan', isLoading: false });
+      const plan = await plansApi.createPlan(data);
+      set({ activePlan: plan });
+      await get().loadPlans();
+      return plan;
+    } catch (e) {
+      set({ error: messageFor(e, 'Failed to create plan'), isLoading: false });
+      throw e;
     }
   },
 
-  createPlan: async (data: CreatePlanData) => {
-    set({ isLoading: true, error: null });
+  deletePlan: async (id) => {
     try {
-      // Check for duplicate plan names
-      const allPlans = getStoredPlans();
-      const nameExists = allPlans.some(p => p.name.toLowerCase() === data.name.toLowerCase());
-      if (nameExists) {
-        set({ error: 'A plan with this name already exists', isLoading: false });
-        throw new Error('Plan name already exists');
-      }
+      await plansApi.deletePlan(id);
+      set((state) => ({ plans: state.plans.filter((p) => p.id !== id), activePlan: state.activePlan?.id === id ? null : state.activePlan }));
+    } catch (e) { set({ error: messageFor(e, 'Failed to delete plan') }); }
+  },
 
-      const now = new Date().toISOString();
-      const newPlan: Plan = {
-        id: generateId(),
-        user_id: 0,
-        name: data.name,
-        created_at: now,
-        updated_at: now,
-        semesters: generateDefaultSemesters(data.start_year, data.start_term),
-        prior_credits: [],
-      };
+  setActivePlan: (activePlan) => set({ activePlan, isDirty: false }),
 
-      allPlans.push(newPlan);
-      saveStoredPlans(allPlans);
-
-      const { plans } = get();
-      set({
-        plans: [...plans, {
-          id: newPlan.id,
-          name: newPlan.name,
-          created_at: newPlan.created_at,
-          total_credits: 0,
-          semester_count: newPlan.semesters.length,
-        }],
-        activePlan: newPlan,
-        isLoading: false,
+  addCourse: async (semesterId, data) => {
+    const plan = get().activePlan;
+    if (!plan) return;
+    try {
+      const created = await plansApi.addCourse(plan.id, semesterId, {
+        course_id: data.course_id, custom_name: data.custom_name || undefined, credit_hours: data.credit_hours,
       });
-      return newPlan;
-    } catch (err) {
-      // Only set a generic error if no specific error was already set
-      const currentError = get().error;
-      if (!currentError) {
-        set({ error: 'Failed to create plan', isLoading: false });
-      }
-      throw err;
-    }
+      if (data.course) created.course = data.course;
+      set({ activePlan: { ...plan, semesters: plan.semesters.map((s) => s.id === semesterId ? { ...s, courses: [...s.courses, created] } : s) } });
+    } catch (e) { set({ error: messageFor(e, 'Failed to add course') }); throw e; }
   },
 
-  deletePlan: async (id: number) => {
+  updateCourse: async (_semesterId, courseId, updates) => {
+    const plan = get().activePlan;
+    if (!plan) return;
     try {
-      const allPlans = getStoredPlans();
-      const filtered = allPlans.filter((p) => p.id !== id);
-      saveStoredPlans(filtered);
-
-      const { plans, activePlan } = get();
-      set({
-        plans: plans.filter((p) => p.id !== id),
-        activePlan: activePlan?.id === id ? null : activePlan,
-      });
-    } catch {
-      set({ error: 'Failed to delete plan' });
-    }
+      await plansApi.updateCourse(plan.id, courseId, updates);
+      set({ activePlan: { ...plan, semesters: plan.semesters.map((s) => ({ ...s, courses: s.courses.map((c) => c.id === courseId ? { ...c, ...updates } : c) })) } });
+    } catch (e) { set({ error: messageFor(e, 'Failed to update course') }); throw e; }
   },
 
-  setActivePlan: (plan: Plan | null) => {
-    set({ activePlan: plan, isDirty: false });
-  },
-
-  addCourse: async (semesterId: number, courseData) => {
-    const { activePlan } = get();
-    if (!activePlan) return;
-
+  removeCourse: async (_semesterId, courseId) => {
+    const plan = get().activePlan;
+    if (!plan) return;
     try {
-      const newCourse: PlannedCourse = {
-        id: generateId(),
-        course_id: courseData.course_id || null,
-        course: courseData.course || null,
-        custom_name: courseData.custom_name || null,
-        custom_subject: null,
-        custom_number: null,
-        credit_hours: courseData.credit_hours,
-        status: 'planned',
-        is_transfer: false,
-        notes: null,
-      };
-
-      const updatedPlan = {
-        ...activePlan,
-        updated_at: new Date().toISOString(),
-        semesters: activePlan.semesters.map((sem) =>
-          sem.id === semesterId
-            ? { ...sem, courses: [...sem.courses, newCourse] }
-            : sem
-        ),
-      };
-
-      // Save to localStorage
-      const allPlans = getStoredPlans();
-      const idx = allPlans.findIndex((p) => p.id === activePlan.id);
-      if (idx >= 0) {
-        allPlans[idx] = updatedPlan;
-        saveStoredPlans(allPlans);
-      }
-
-      set({ activePlan: updatedPlan });
-    } catch {
-      set({ error: 'Failed to add course' });
-    }
+      await plansApi.deleteCourse(plan.id, courseId);
+      set({ activePlan: { ...plan, semesters: plan.semesters.map((s) => ({ ...s, courses: s.courses.filter((c) => c.id !== courseId) })) } });
+    } catch (e) { set({ error: messageFor(e, 'Failed to remove course') }); throw e; }
   },
 
-  removeCourse: async (semesterId: number, courseId: number) => {
-    const { activePlan } = get();
-    if (!activePlan) return;
-
-    try {
-      const updatedPlan = {
-        ...activePlan,
-        updated_at: new Date().toISOString(),
-        semesters: activePlan.semesters.map((sem) =>
-          sem.id === semesterId
-            ? { ...sem, courses: sem.courses.filter((c) => c.id !== courseId) }
-            : sem
-        ),
-      };
-
-      // Save to localStorage
-      const allPlans = getStoredPlans();
-      const idx = allPlans.findIndex((p) => p.id === activePlan.id);
-      if (idx >= 0) {
-        allPlans[idx] = updatedPlan;
-        saveStoredPlans(allPlans);
-      }
-
-      set({ activePlan: updatedPlan });
-    } catch {
-      set({ error: 'Failed to remove course' });
-    }
-  },
-
-  updateCourse: async (semesterId: number, courseId: number, updates: Partial<PlannedCourse>) => {
-    const { activePlan } = get();
-    if (!activePlan) return;
-
-    try {
-      const updatedPlan = {
-        ...activePlan,
-        updated_at: new Date().toISOString(),
-        semesters: activePlan.semesters.map((sem) =>
-          sem.id === semesterId
-            ? {
-                ...sem,
-                courses: sem.courses.map((c) =>
-                  c.id === courseId ? { ...c, ...updates } : c
-                ),
-              }
-            : sem
-        ),
-      };
-
-      // Save to localStorage
-      const allPlans = getStoredPlans();
-      const idx = allPlans.findIndex((p) => p.id === activePlan.id);
-      if (idx >= 0) {
-        allPlans[idx] = updatedPlan;
-        saveStoredPlans(allPlans);
-      }
-
-      set({ activePlan: updatedPlan });
-    } catch {
-      set({ error: 'Failed to update course' });
-    }
-  },
-
-  moveCourse: (fromSemId: number, toSemId: number, courseId: number) => {
-    const { activePlan } = get();
-    if (!activePlan || fromSemId === toSemId) return;
-
-    const fromSemester = activePlan.semesters.find((s) => s.id === fromSemId);
-    const course = fromSemester?.courses.find((c) => c.id === courseId);
+  moveCourse: async (fromSemId, toSemId, courseId) => {
+    const plan = get().activePlan;
+    if (!plan || fromSemId === toSemId) return;
+    const course = plan.semesters.find((s) => s.id === fromSemId)?.courses.find((c) => c.id === courseId);
     if (!course) return;
-
-    const updatedPlan = {
-      ...activePlan,
-      updated_at: new Date().toISOString(),
-      semesters: activePlan.semesters.map((sem) => {
-        if (sem.id === fromSemId) {
-          return { ...sem, courses: sem.courses.filter((c) => c.id !== courseId) };
-        }
-        if (sem.id === toSemId) {
-          return { ...sem, courses: [...sem.courses, course] };
-        }
-        return sem;
-      }),
-    };
-
-    // Save to localStorage immediately
-    const allPlans = getStoredPlans();
-    const idx = allPlans.findIndex((p) => p.id === activePlan.id);
-    if (idx >= 0) {
-      allPlans[idx] = updatedPlan;
-      saveStoredPlans(allPlans);
-    }
-
-    set({ activePlan: updatedPlan, isDirty: false });
-  },
-
-  updateCourseStatus: async (courseId: number, status: string) => {
-    const { activePlan } = get();
-    if (!activePlan) return;
-
     try {
-      const updatedPlan = {
-        ...activePlan,
-        updated_at: new Date().toISOString(),
-        semesters: activePlan.semesters.map((sem) => ({
-          ...sem,
-          courses: sem.courses.map((c) =>
-            c.id === courseId ? { ...c, status: status as PlannedCourse['status'] } : c
-          ),
-        })),
-      };
-
-      // Save to localStorage
-      const allPlans = getStoredPlans();
-      const idx = allPlans.findIndex((p) => p.id === activePlan.id);
-      if (idx >= 0) {
-        allPlans[idx] = updatedPlan;
-        saveStoredPlans(allPlans);
-      }
-
-      set({ activePlan: updatedPlan });
-    } catch {
-      set({ error: 'Failed to update course status' });
-    }
+      await plansApi.updateCourse(plan.id, courseId, { semester_id: toSemId } as Partial<PlannedCourse>);
+      set({ activePlan: { ...plan, semesters: plan.semesters.map((s) => s.id === fromSemId ? { ...s, courses: s.courses.filter((c) => c.id !== courseId) } : s.id === toSemId ? { ...s, courses: [...s.courses, course] } : s) } });
+    } catch (e) { set({ error: messageFor(e, 'Failed to move course') }); }
   },
 
-  addSemester: async (year: number, term: TermType) => {
-    const { activePlan } = get();
-    if (!activePlan) return;
+  updateCourseStatus: async (courseId, status) => {
+    const semester = get().activePlan?.semesters.find((s) => s.courses.some((c) => c.id === courseId));
+    if (semester) await get().updateCourse(semester.id, courseId, { status });
+  },
 
+  addSemester: async (year, term) => {
+    const plan = get().activePlan;
+    if (!plan) return;
+    if (plan.semesters.some((s) => s.year === year && s.term === term)) {
+      set({ error: 'That semester is already in this plan' }); return;
+    }
     try {
-      const newSemester: Semester = {
-        id: generateId(),
-        year,
-        term,
-        sort_order: activePlan.semesters.length,
-        courses: [],
-      };
-
-      const termWeights: Record<TermType, number> = {
-        'spring': 1,
-        'summer': 2,
-        'fall': 3,
-        'winter': 4,
-      };
-
-      const newSemesters = [...activePlan.semesters, newSemester];
-      newSemesters.sort((a, b) => {
-        if (a.year !== b.year) return a.year - b.year;
-        return termWeights[a.term] - termWeights[b.term];
-      });
-
-      // Update sort_order for all semesters
-      newSemesters.forEach((sem, idx) => {
-        sem.sort_order = idx;
-      });
-
-      const updatedPlan = {
-        ...activePlan,
-        updated_at: new Date().toISOString(),
-        semesters: newSemesters,
-      };
-
-      // Save to localStorage
-      const allPlans = getStoredPlans();
-      const idx = allPlans.findIndex((p) => p.id === activePlan.id);
-      if (idx >= 0) {
-        allPlans[idx] = updatedPlan;
-        saveStoredPlans(allPlans);
-      }
-
-      set({ activePlan: updatedPlan });
-    } catch {
-      set({ error: 'Failed to add semester' });
-    }
+      const semester = await plansApi.addSemester(plan.id, { year, term });
+      const semesters = [...plan.semesters, semester].sort((a, b) => a.year - b.year || ['spring','summer','fall','winter'].indexOf(a.term) - ['spring','summer','fall','winter'].indexOf(b.term));
+      set({ activePlan: { ...plan, semesters } });
+    } catch (e) { set({ error: messageFor(e, 'Failed to add semester') }); throw e; }
   },
 
-  removeSemester: async (semesterId: number) => {
-    const { activePlan } = get();
-    if (!activePlan) return;
-
+  removeSemester: async (semesterId) => {
+    const plan = get().activePlan;
+    if (!plan) return;
     try {
-      const updatedPlan = {
-        ...activePlan,
-        updated_at: new Date().toISOString(),
-        semesters: activePlan.semesters.filter((s) => s.id !== semesterId),
-      };
-
-      // Save to localStorage
-      const allPlans = getStoredPlans();
-      const idx = allPlans.findIndex((p) => p.id === activePlan.id);
-      if (idx >= 0) {
-        allPlans[idx] = updatedPlan;
-        saveStoredPlans(allPlans);
-      }
-
-      set({ activePlan: updatedPlan });
-    } catch {
-      set({ error: 'Failed to remove semester' });
-    }
+      await plansApi.deleteSemester(plan.id, semesterId);
+      set({ activePlan: { ...plan, semesters: plan.semesters.filter((s) => s.id !== semesterId) } });
+    } catch (e) { set({ error: messageFor(e, 'Failed to remove semester') }); throw e; }
   },
 
-  savePlan: async () => {
-    const { activePlan } = get();
-    if (!activePlan) return;
-
-    try {
-      // Already saved to localStorage in each operation
-      set({ isDirty: false });
-    } catch {
-      set({ error: 'Failed to save plan' });
-    }
-  },
-
+  savePlan: async () => set({ isDirty: false }),
   clearError: () => set({ error: null }),
 }));

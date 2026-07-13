@@ -11,6 +11,11 @@ export async function login(data: LoginData): Promise<AuthResponse> {
   return response.data;
 }
 
+export async function guestLogin(): Promise<AuthResponse> {
+  const response = await api.post<AuthResponse>('/api/auth/guest');
+  return response.data;
+}
+
 export async function logout(): Promise<void> {
   await api.post('/api/auth/logout');
 }

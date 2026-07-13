@@ -31,6 +31,8 @@ class Database:
         """Context manager for database connections."""
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("PRAGMA busy_timeout = 5000")
         try:
             yield conn
             conn.commit()
@@ -680,6 +682,7 @@ class Database:
 
         result = dict(course)
         result["gpa_records"] = self.get_gpa_by_course(subject_code, course_number)
+        result["avg_gpa"] = None
         if result["gpa_records"]:
             total_students = sum([r.get("students", 0) for r in result["gpa_records"]])
             if total_students > 0:
@@ -725,7 +728,7 @@ class Database:
     def get_user_by_email(self, email):
         with self._get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT * FROM users WHERE email = ?", (email,))
+            cursor.execute("SELECT * FROM users WHERE LOWER(email) = LOWER(?)", (email,))
             row = cursor.fetchone()
             return dict(row) if row else None
 
@@ -947,6 +950,17 @@ class Database:
 
             cursor.execute("SELECT * FROM plan_semesters WHERE id = ?", (semester_id,))
             return dict(cursor.fetchone())
+
+    def planned_course_belongs_to_plan(self, course_id, plan_id):
+        """Return whether a planned-course row is nested under the supplied plan."""
+        with self._get_connection() as conn:
+            row = conn.execute("""
+                SELECT 1
+                FROM planned_courses pc
+                JOIN plan_semesters ps ON ps.id = pc.semester_id
+                WHERE pc.id = ? AND ps.plan_id = ?
+            """, (course_id, plan_id)).fetchone()
+            return row is not None
 
     def delete_plan_semester(self, plan_id, semester_id, user_id=None):
         with self._get_connection() as conn:

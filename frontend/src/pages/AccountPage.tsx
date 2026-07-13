@@ -59,7 +59,7 @@ export default function AccountPage() {
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-lg font-semibold text-gray-900">My Plans</h2>
             <Link
-              to="/planner"
+              to="/planner?new=1"
               className="inline-flex items-center gap-2 bg-illinois-orange text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-illinois-orange-dark transition-colors"
             >
               <Plus className="h-4 w-4" />
