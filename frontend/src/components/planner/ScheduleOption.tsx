@@ -12,6 +12,12 @@ interface ScheduleOptionProps {
   onApplyComplete: () => void;
 }
 
+// Convert internal day codes (M, T, W, R, F) to readable format with commas
+const formatDays = (days: string) => {
+  const dayMap: Record<string, string> = { M: 'M', T: 'T', W: 'W', R: 'Th', F: 'F', S: 'S' };
+  return days.split('').map(d => dayMap[d] || d).join(', ');
+};
+
 export function ScheduleOption({ schedule, idx, selectedCourses, semester, onApplyComplete }: ScheduleOptionProps) {
   const updateCourse = usePlanStore(state => state.updateCourse);
   const [selectedLinked, setSelectedLinked] = useState<Record<string, OptimizedSection>>({});
@@ -159,52 +165,113 @@ export function ScheduleOption({ schedule, idx, selectedCourses, semester, onApp
       <div className="p-5">
         <div className="space-y-4">
           {schedule.sections.map((section, sIdx) => (
-            <div key={sIdx} className="flex gap-4 p-3 rounded-xl hover:bg-slate-50 transition-colors border border-transparent hover:border-slate-100">
-              <div className="w-1/3">
-                <h4 className="font-semibold text-illinois-blue">
+            <div key={sIdx} className="p-4 rounded-xl hover:bg-slate-50 transition-colors border border-transparent hover:border-slate-100">
+              {/* Header row: Course + Section + CRN */}
+              <div className="flex items-center gap-2 mb-3">
+                <h4 className="font-bold text-illinois-blue text-lg">
                   {section.course_subject} {section.course_number}
                 </h4>
-                <div className="text-xs text-slate-500 mt-1 flex flex-col gap-1">
-                  <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 bg-slate-100 rounded text-slate-600 font-medium">{section.section_number || 'Primary'}</span>
-                      <span>CRN: {section.crn}</span>
-                    </div>
-                    <span className={`text-[10px] font-bold ${section.enrollment_status === 'Closed' ? 'text-red-500' : 'text-emerald-600'}`}>
-                      {section.enrollment_status || 'Open'}
-                    </span>
-                  </div>
-                  
-                  {/* Linked Sections Dropdowns */}
-                  {section.linked_sections && Object.entries(section.linked_sections).map(([typeCode, linkedSecs]) => (
-                    <div key={typeCode} className="mt-2">
-                      <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                        Select {typeCode}
-                      </label>
-                      <select 
-                        className="w-full text-xs p-1.5 border border-slate-200 rounded focus:border-illinois-blue focus:ring-1 focus:ring-illinois-blue outline-none"
-                        value={selectedLinked[`${section.course_id}_${typeCode}`]?.id?.toString() || ''}
-                        onChange={(e) => handleSelectLinked(section.course_id, typeCode, e.target.value, linkedSecs)}
-                      >
-                        <option value="">-- Choose {typeCode} --</option>
-                        {linkedSecs.map((ls) => (
-                          <option key={ls.id} value={ls.id.toString()}>
-                            {ls.section_number || ls.crn} [{ls.enrollment_status || 'Open'}] ({ls.meetings?.[0]?.start_time || 'TBA'} - {ls.meetings?.[0]?.days_of_week || 'TBA'})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  ))}
-                </div>
+                <span className="px-2 py-0.5 bg-slate-100 rounded text-xs text-slate-600 font-medium">{section.section_number || 'Primary'}</span>
+                <span className="text-xs text-slate-400">CRN: {section.crn}</span>
               </div>
-              
-              <div className="w-2/3 space-y-2">
-                {/* Primary Meetings */}
+
+              {/* Instructor info — full width */}
+              {(() => {
+                const allMeetings = [
+                  ...(section.meetings || []),
+                  ...(section.linked_sections ? Object.keys(section.linked_sections).flatMap(typeCode => {
+                    const selected = selectedLinked[`${section.course_id}_${typeCode}`];
+                    return selected ? (selected.meetings || []) : [];
+                  }) : [])
+                ];
+                const uniqueInstructors = new Map<string, any>();
+                allMeetings.forEach(m => {
+                  m.instructors?.forEach(inst => {
+                    if (inst.name !== 'Staff' && !uniqueInstructors.has(inst.name)) {
+                      uniqueInstructors.set(inst.name, inst);
+                    }
+                  });
+                });
+                const instructors = Array.from(uniqueInstructors.values());
+                
+                if (instructors.length === 0) return <p className="italic text-sm text-slate-400 mb-3">Staff</p>;
+
+                return (
+                  <div className="space-y-3 mb-3">
+                    {instructors.map((inst, iIdx) => (
+                      <div key={iIdx} className="bg-slate-50 rounded-lg p-3 border border-slate-100">
+                        {/* Name + Rating inline */}
+                        <div className="flex items-center gap-3 mb-1.5">
+                          <span className="font-bold text-slate-800 text-sm">{inst.name}</span>
+                          <span className="text-[11px] text-slate-400">Prof. Rating:</span>
+                          {inst.rmp_rating ? (
+                            <span className="flex items-center text-amber-500 font-bold text-sm">
+                              <Star className="h-3.5 w-3.5 fill-current mr-0.5" />
+                              {inst.rmp_rating.toFixed(1)}
+                            </span>
+                          ) : (
+                            <span className="italic text-xs text-slate-400">N/A</span>
+                          )}
+                        </div>
+                        {/* Stats row — all inline */}
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                          {inst.prof_gpa && (
+                            <span className="flex items-baseline gap-1">
+                              <span className="text-slate-500">Prof's Course GPA:</span>
+                              <span className={`text-base font-bold ${inst.prof_gpa >= 3.0 ? 'text-green-600' : 'text-yellow-600'}`}>
+                                {inst.prof_gpa.toFixed(2)}
+                              </span>
+                              {section.course_avg_gpa && (
+                                <span className="text-slate-400">(Avg: {section.course_avg_gpa.toFixed(2)})</span>
+                              )}
+                            </span>
+                          )}
+                          {inst.rmp_difficulty && (
+                            <span className="text-gray-500">Difficulty: <strong>{inst.rmp_difficulty.toFixed(1)}/5</strong></span>
+                          )}
+                          {inst.rmp_would_take_again !== null && inst.rmp_would_take_again !== undefined && (
+                            <span className="text-emerald-600 font-semibold">{inst.rmp_would_take_again.toFixed(0)}% Would Take Again</span>
+                          )}
+                          {inst.disparity !== undefined && inst.disparity !== null && (
+                            <span className={`font-semibold ${inst.disparity > 0.05 ? 'text-emerald-600' : inst.disparity < -0.05 ? 'text-rose-600' : 'text-slate-400'}`}>
+                              {inst.disparity > 0 ? '+' : ''}{Math.abs(inst.disparity).toFixed(2)} GPA {inst.disparity >= 0 ? 'above' : 'below'} avg
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+
+              {/* Linked Sections Dropdowns */}
+              {section.linked_sections && Object.entries(section.linked_sections).map(([typeCode, linkedSecs]) => {
+                const displayType = typeCode === 'DIS' ? 'Discussion' : typeCode === 'LAB' ? 'Lab' : typeCode === 'LEC' ? 'Lecture' : typeCode;
+                return (
+                <div key={typeCode} className="mb-2">
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                    Select {displayType}
+                  </label>
+                  <select 
+                    className="w-full text-xs p-1.5 border border-slate-200 rounded focus:border-illinois-blue focus:ring-1 focus:ring-illinois-blue outline-none"
+                    value={selectedLinked[`${section.course_id}_${typeCode}`]?.id?.toString() || ''}
+                    onChange={(e) => handleSelectLinked(section.course_id, typeCode, e.target.value, linkedSecs)}
+                  >
+                    <option value="">-- Choose {displayType} --</option>
+                    {linkedSecs.map((ls) => (
+                      <option key={ls.id} value={ls.id.toString()}>
+                        {ls.section_number || ls.crn} [{ls.enrollment_status || 'Open'}] ({ls.meetings?.[0]?.start_time || 'TBA'} - {ls.meetings?.[0]?.days_of_week ? formatDays(ls.meetings[0].days_of_week) : 'TBA'})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )})}
+
+              {/* Meetings */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {section.meetings?.map((meeting, mIdx) => (
                   <MeetingBlock key={`m_${mIdx}`} meeting={meeting} section={section} />
                 ))}
-                
-                {/* Secondary Selected Meetings */}
                 {section.linked_sections && Object.keys(section.linked_sections).map(typeCode => {
                   const selected = selectedLinked[`${section.course_id}_${typeCode}`];
                   if (!selected) return null;
@@ -224,61 +291,18 @@ export function ScheduleOption({ schedule, idx, selectedCourses, semester, onApp
 function MeetingBlock({ meeting, section, isSecondary = false }: { meeting: OptimizedMeeting, section: OptimizedSection, isSecondary?: boolean }) {
   return (
     <div className={`text-sm flex flex-col gap-1 bg-white border border-slate-100 p-2 rounded-lg ${isSecondary ? 'bg-slate-50 border-dashed' : ''}`}>
-      <div className="flex items-center gap-2 text-slate-700 font-medium">
+      <div className="flex items-center gap-2 text-slate-700 font-medium mb-1">
         <Clock className="h-3.5 w-3.5 text-slate-400" />
-        {meeting.days_of_week || 'TBA'} • {meeting.start_time || 'TBA'} - {meeting.end_time || 'TBA'}
+        {meeting.days_of_week ? formatDays(meeting.days_of_week) : 'TBA'} • {meeting.start_time || 'TBA'} - {meeting.end_time || 'TBA'}
         <span className={`text-xs px-1.5 py-0.5 rounded ${isSecondary ? 'bg-amber-50 text-amber-700' : 'bg-blue-50 text-blue-600'}`}>
           {meeting.type_code}
         </span>
         {isSecondary && <span className="text-[10px] text-slate-400 font-normal ml-auto">({section.section_number})</span>}
       </div>
-      <div className="pl-5 text-slate-500 text-xs flex flex-col gap-1.5">
-        {meeting.instructors?.length === 0 && <span className="italic">Staff</span>}
-        {meeting.instructors?.map((inst, iIdx) => (
-          <div key={iIdx} className="flex flex-col gap-1 border-l-2 border-slate-100 pl-2">
-            <div className="flex justify-between items-center">
-              <span className="font-semibold text-slate-700 truncate min-w-0 mr-2">{inst.name}</span>
-              {inst.prof_gpa && (
-                <div className="flex items-baseline gap-1 whitespace-nowrap flex-shrink-0">
-                  <span className={`text-sm font-bold ${inst.prof_gpa >= 3.0 ? 'text-green-600' : 'text-yellow-600'}`}>
-                    <span className="text-[10px] text-slate-400 font-medium mr-1 uppercase tracking-wider">Prof GPA:</span>
-                    {inst.prof_gpa.toFixed(2)}
-                  </span>
-                  {section.course_avg_gpa && (
-                    <span className="text-[10px] text-slate-400 font-medium ml-1">
-                      (Course: {section.course_avg_gpa.toFixed(2)})
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-            <div className="flex items-center gap-3 bg-slate-50 rounded p-1">
-              <div className="flex items-center gap-1">
-                <span className="font-medium text-[10px] uppercase tracking-wider text-slate-400">Rating:</span>
-                {inst.rmp_rating ? (
-                  <span className="flex items-center text-amber-500 font-bold">
-                    <Star className="h-3 w-3 fill-current mr-0.5" />
-                    {inst.rmp_rating.toFixed(1)}
-                  </span>
-                ) : (
-                  <span className="italic text-[10px]">N/A</span>
-                )}
-              </div>
-              {inst.disparity !== undefined && inst.disparity !== null && (
-                <div className="flex items-center gap-1 ml-2">
-                  <span className={`font-bold flex items-center text-[10px] ${inst.disparity > 0.05 ? 'text-emerald-600' : inst.disparity < -0.05 ? 'text-rose-600' : 'text-slate-400'}`}>
-                    {inst.disparity > 0 ? '+' : ''}{Math.abs(inst.disparity).toFixed(2)} {inst.disparity >= 0 ? 'above' : 'below'} average
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-        ))}
-        <div className="flex justify-between items-center mt-1 pt-1 border-t border-slate-50">
+      <div className="flex justify-between items-center pt-1 border-t border-slate-50">
           <span></span>
           <span className="text-slate-400">{meeting.building_name} {meeting.room_number}</span>
         </div>
-      </div>
     </div>
   );
 }

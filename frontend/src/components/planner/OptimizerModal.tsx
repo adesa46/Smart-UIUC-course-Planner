@@ -142,7 +142,7 @@ export function OptimizerModal({ semester, onClose }: OptimizerModalProps) {
                 <h3 className="mb-3 text-sm font-semibold text-slate-700">Rank schedules by</h3>
                 <div className="grid grid-cols-2 gap-2">
                   <button onClick={() => setCriteria('gpa_disparity')} className={`rounded-xl border p-3 text-left text-xs font-medium transition ${criteria === 'gpa_disparity' ? 'border-illinois-orange bg-orange-50 text-illinois-orange' : 'border-slate-200 bg-white text-slate-600'}`}><BarChart3 className="mb-1 h-4 w-4" />Grade history</button>
-                  <button onClick={() => setCriteria('rmp_rating')} className={`rounded-xl border p-3 text-left text-xs font-medium transition ${criteria === 'rmp_rating' ? 'border-illinois-orange bg-orange-50 text-illinois-orange' : 'border-slate-200 bg-white text-slate-600'}`}><Star className="mb-1 h-4 w-4" />RMP rating</button>
+                  <button onClick={() => setCriteria('rmp_rating')} className={`rounded-xl border p-3 text-left text-xs font-medium transition ${criteria === 'rmp_rating' ? 'border-illinois-orange bg-orange-50 text-illinois-orange' : 'border-slate-200 bg-white text-slate-600'}`}><Star className="mb-1 h-4 w-4" />Prof. Rating</button>
                 </div>
               </div>
 

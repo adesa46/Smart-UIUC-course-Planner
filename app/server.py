@@ -7,6 +7,8 @@ from functools import wraps
 
 from flask import Flask, jsonify, request
 from flask_cors import CORS
+import requests
+import xml.etree.ElementTree as ET
 
 try:
     import bcrypt
@@ -587,6 +589,28 @@ def optimize_schedule():
     schedules = optimizer.optimize(courses, year, term, criteria, blocked_times)
     
     return jsonify(schedules)
+
+
+@app.route('/api/status/<year>/<term>/<subject>/<number>/<crn>', methods=['GET'])
+def get_live_section_status(year, term, subject, number, crn):
+    """Fetch live enrollment status from UIUC Course Explorer XML API."""
+    url = f"https://courses.illinois.edu/cisapp/explorer/schedule/{year}/{term}/{subject}/{number}/{crn}.xml"
+    try:
+        response = requests.get(url, timeout=5)
+        if response.status_code == 200:
+            root = ET.fromstring(response.content)
+            enrollment_elem = root.find('.//enrollmentStatus')
+            if enrollment_elem is None:
+                # Try without prefix just in case
+                enrollment_elem = root.find('enrollmentStatus')
+            
+            if enrollment_elem is not None:
+                return jsonify({"status": enrollment_elem.text, "success": True})
+            else:
+                return jsonify({"status": "Unknown", "success": True})
+        return jsonify({"error": "Failed to fetch status", "success": False}), 400
+    except Exception as e:
+        return jsonify({"error": str(e), "success": False}), 500
 
 
 def create_app():

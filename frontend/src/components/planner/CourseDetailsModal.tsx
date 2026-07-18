@@ -5,6 +5,12 @@ import { useUIStore } from '../../stores';
 import * as coursesApi from '../../api/courses';
 import type { Course, Section, GPARecord, ProfessorRating } from '../../types';
 
+// Convert internal day codes (M, T, W, R, F) to readable format with commas
+const formatDays = (days: string) => {
+  const dayMap: Record<string, string> = { M: 'M', T: 'T', W: 'W', R: 'Th', F: 'F', S: 'S' };
+  return days.split('').map(d => dayMap[d] || d).join(', ');
+};
+
 type TabType = 'overview' | 'professors' | 'sections';
 
 interface GPAData {
@@ -310,7 +316,7 @@ export function CourseDetailsModal() {
                                     {meeting.days_of_week && meeting.start_time && (
                                       <div className="flex items-center gap-1">
                                         <Clock className="h-3 w-3" />
-                                        <span>{meeting.days_of_week} {meeting.start_time}-{meeting.end_time}</span>
+                                        <span>{formatDays(meeting.days_of_week)} {meeting.start_time}-{meeting.end_time}</span>
                                       </div>
                                     )}
                                     {meeting.building_name && (
@@ -330,17 +336,18 @@ export function CourseDetailsModal() {
                                             {rating && rating.rating && (
                                               <div className="flex items-center gap-2 text-xs">
                                                 <span className="flex items-center gap-1 text-yellow-600">
+                                                  <span className="font-medium text-[10px] uppercase tracking-wider text-slate-400 mr-1">Prof. Rating:</span>
                                                   <Star className="h-3 w-3 fill-current" />
                                                   {rating.rating.toFixed(1)}
                                                 </span>
                                                 {rating.difficulty && (
                                                   <span className="text-gray-500">
-                                                    Diff: {rating.difficulty.toFixed(1)}
+                                                    Difficulty: {rating.difficulty.toFixed(1)}/5
                                                   </span>
                                                 )}
                                                 {rating.would_take_again !== null && (
                                                   <span className="text-green-600">
-                                                    {rating.would_take_again.toFixed(0)}% WTA
+                                                    {rating.would_take_again.toFixed(0)}% Would Take Again
                                                   </span>
                                                 )}
                                               </div>
