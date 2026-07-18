@@ -180,7 +180,7 @@ if __name__ == "__main__":
 
     parser.add_argument("--year", default="2026", help="Year to scrape (default: 2026)")
     parser.add_argument("--term", default="fall", help="Term to scrape (default: fall)")
-    parser.add_argument("--subjects", nargs="+", default=["CS", "MATH", "STAT"], help="Specific subjects to scrape (e.g., CS ECE)")
+    parser.add_argument("--subjects", nargs="*", default=None, help="Specific subjects to scrape (e.g., CS ECE). Leave blank for all.")
     parser.add_argument("--rmp-limit", type=int, help="Limit number of RMP professors (for testing)")
     parser.add_argument("--skip-gpa", action="store_true", help="Skip GPA scraper")
     parser.add_argument("--skip-courses", action="store_true", help="Skip Course Explorer scraper")

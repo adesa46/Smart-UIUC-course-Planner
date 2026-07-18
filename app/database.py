@@ -114,7 +114,7 @@ class Database:
                     course_id INTEGER NOT NULL,
                     category_id TEXT,
                     description TEXT,
-                    FOREIGN KEY (course_id) REFERENCES courses(id)
+                    FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE
                 )
             """)
 
@@ -124,7 +124,7 @@ class Database:
                     gen_ed_category_id INTEGER NOT NULL,
                     code TEXT,
                     description TEXT,
-                    FOREIGN KEY (gen_ed_category_id) REFERENCES gen_ed_categories(id)
+                    FOREIGN KEY (gen_ed_category_id) REFERENCES gen_ed_categories(id) ON DELETE CASCADE
                 )
             """)
 
@@ -157,7 +157,7 @@ class Database:
                     days_of_week TEXT,
                     building_name TEXT,
                     room_number TEXT,
-                    FOREIGN KEY (section_id) REFERENCES sections(id)
+                    FOREIGN KEY (section_id) REFERENCES sections(id) ON DELETE CASCADE
                 )
             """)
 
@@ -166,7 +166,7 @@ class Database:
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     meeting_id INTEGER NOT NULL,
                     professor_id INTEGER NOT NULL,
-                    FOREIGN KEY (meeting_id) REFERENCES meetings(id),
+                    FOREIGN KEY (meeting_id) REFERENCES meetings(id) ON DELETE CASCADE,
                     FOREIGN KEY (professor_id) REFERENCES professors(id),
                     UNIQUE(meeting_id, professor_id)
                 )

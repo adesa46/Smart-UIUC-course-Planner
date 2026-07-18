@@ -186,8 +186,8 @@ def scrape_professors(professor_names, output_file=None, import_to_db=True):
         request_count += 1
 
         # Rate limiting — human-like delays
-        # Base delay: 5-10 seconds (much more conservative than 3-6)
-        base_delay = random.uniform(5, 10)
+        # Base delay: 2-4 seconds
+        base_delay = random.uniform(2, 4)
 
         # Increase delay after consecutive errors (exponential backoff)
         if consecutive_errors > 0:
@@ -195,9 +195,9 @@ def scrape_professors(professor_names, output_file=None, import_to_db=True):
             base_delay *= error_multiplier
             print(f"    [Backing off: {base_delay:.0f}s delay due to errors]")
 
-        # Every 15-25 requests, take a longer "browsing" break
-        if request_count % random.randint(15, 25) == 0:
-            pause = random.uniform(20, 40)
+        # Every 25-35 requests, take a longer "browsing" break
+        if request_count % random.randint(25, 35) == 0:
+            pause = random.uniform(10, 15)
             print(f"    [Taking a {pause:.0f}s break to pace requests...]")
             time.sleep(pause)
         else:

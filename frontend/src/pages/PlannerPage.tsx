@@ -629,6 +629,24 @@ export default function PlannerPage() {
             <Plus className="h-5 w-5" />
             <span>Add Semester</span>
           </motion.button>
+          {/* Schedule Optimizer Instructions */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="fixed bottom-6 left-5 z-40 hidden max-w-[360px] rounded-2xl bg-slate-900 p-5 text-white shadow-2xl shadow-slate-950/20 sm:block md:left-8 md:max-w-md"
+          >
+            <div className="flex items-start gap-4">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-yellow-400/20 text-yellow-400">
+                <Zap className="h-5 w-5" fill="currentColor" />
+              </div>
+              <div className="text-sm">
+                <p className="mb-1.5 font-extrabold tracking-wide text-white uppercase">Schedule Optimizer</p>
+                <p className="font-medium leading-relaxed text-slate-300">
+                  Click the yellow <Zap className="inline h-4 w-4 text-yellow-400 pb-0.5" /> icon on a semester to instantly transform your planned courses into a conflict-free schedule optimized for maximum GPA.
+                </p>
+              </div>
+            </div>
+          </motion.div>
           
         </main>
       ) : null}

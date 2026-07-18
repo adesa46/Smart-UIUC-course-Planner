@@ -55,7 +55,7 @@ class CourseExplorerScraper:
         ua = random.choice(USER_AGENTS)
         self.session.headers["User-Agent"] = ua
 
-    def _smart_delay(self, base_min=1.5, base_max=4.0):
+    def _smart_delay(self, base_min=0.2, base_max=1.0):
         """
         Adaptive delay between requests.
         Increases delay after consecutive errors to back off gracefully.
@@ -63,8 +63,8 @@ class CourseExplorerScraper:
         """
         # Every 25-40 requests, take a longer "reading" break
         self._request_count += 1
-        if self._request_count % random.randint(25, 40) == 0:
-            pause = random.uniform(8, 15)
+        if self._request_count % random.randint(40, 60) == 0:
+            pause = random.uniform(2, 4)
             print(f"    [Pausing {pause:.1f}s to pace requests...]")
             time.sleep(pause)
             self._rotate_user_agent()  # Switch UA periodically
